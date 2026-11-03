@@ -1,16 +1,16 @@
-# Campus Architecture
+# Portico Architecture
 
 Status: implemented for Phase 2, with validation documented in
 [`STATUS.md`](STATUS.md). This document explains the current design, not a future wishlist.
 
 ## 1. Goals and constraints
 
-Campus is a native SwiftUI client for a legacy ASP.NET WebForms portal. The portal has no
+Portico is a native SwiftUI client for a legacy ASP.NET WebForms portal. The portal has no
 public API, no stable JSON contract, and an image-captcha gate on several modules. The
 architecture therefore separates three concerns:
 
 1. **Portal semantics** — cookies, WebForms state, postbacks, captcha forms, and parsers.
-2. **Product state** — session lifecycle, snapshots, errors, demo mode, and cache.
+2. **Product state** — session lifecycle, snapshots, errors, Debug-only demo mode, and cache.
 3. **Presentation** — SwiftUI screens that never parse HTML and never own credentials.
 
 Hard constraints:
@@ -70,7 +70,9 @@ App → PortalWebView (WKWebView) → official portal page
 
 `LivePortalClient` implements the real portal. `MockPortalClient` returns deterministic
 fictional data and never touches the network. Both conform to the same protocol, so views
-and most of `AppModel` are identical in live and demo mode.
+and most of `AppModel` are identical in live and demo mode. The mock, `DemoData`, and the
+demo UI are compiled only under `#if DEBUG`; Release builds contain only the live client
+and cannot enter demo mode.
 
 ### 3.2 `PortalSession`
 
@@ -85,7 +87,7 @@ and most of `AppModel` are identical in live and demo mode.
 - `ResponseClassifier` checks after every request.
 
 Why disable URLSession cookies? The portal sets overlapping cookies and a mix of
-`__AntiXsrfToken`, `ASP.NET_SessionId`, and auth cookies. Campus needs explicit control over
+`__AntiXsrfToken`, `ASP.NET_SessionId`, and auth cookies. Portico needs explicit control over
 what is sent, what is persisted, and what is imported from the web view. The own
 `CookieJar` also gives deterministic expiration handling and testability.
 
@@ -119,7 +121,7 @@ HTML; missing optional nodes return empty values or `nil` instead of crashing.
 | `LoginParser` | Form fields, submit names, captcha image URL, validation messages |
 | `ProfileParser` | Profile fields, balance, registration details and course table |
 | `AttendanceParser` | Session/course controls, required percentage, course summary table |
-| `ResultsParser` | Semester summaries, accordion course tables, grade components |
+| `ResultsParser` | Header-mapped semester/course columns (real credits and marks, legacy six-cell fallback), grade components, calculated CGPA |
 | `FeesParser` | Receipt table, print field, receipt detail labels |
 | `CaptchaFormParser` | Captcha page state, image URL, input/submit names, extra values |
 | `PortalTableParser` | Meaningful generic tables for Awards / Courses for Exam |
@@ -147,9 +149,9 @@ a fresh image and page state. The app never reuses a failed challenge.
 `AppModel` is a `@MainActor @Observable` class. It is intentionally the only place that
 mutates session and module state. Responsibilities:
 
-- choose `LivePortalClient` or `MockPortalClient`,
+- choose `LivePortalClient`, or `MockPortalClient` in a Debug build,
 - restore cookies / session at launch,
-- drive native sign-in, web-cookie sign-in, and demo mode,
+- drive native sign-in, web-cookie sign-in, and Debug demo mode,
 - load dashboard, attendance, results, fees, registration,
 - own the single global captcha sheet and its module context,
 - normalize errors and detect session expiry,
@@ -161,7 +163,7 @@ shared device state, but each window's in-memory snapshots and errors are indepe
 
 ### 4.2 Navigation and windows
 
-- `CampusApp` exposes a `WindowGroup`; `Info.plist` declares
+- `PorticoApp` exposes a `WindowGroup`; `Info.plist` declares
   `UIApplicationSupportsMultipleScenes`.
 - `RootView` owns an `AppModel` per scene and switches between:
   - `LaunchView` while restoring,
@@ -186,7 +188,7 @@ shared device state, but each window's in-memory snapshots and errors are indepe
 | `FeesView` | receipt detail sheet | `loadFees`, `receiptDetail` |
 | `RegistrationDetailView` | session display | `loadRegistration` |
 | `AwardsView` / `CoursesForExamView` | semester/session selection | captcha module flow |
-| `ProfileView` / `SettingsView` | confirmations, sign out, demo choice | `AppModel` |
+| `ProfileView` / `SettingsView` | confirmations, sign out, Debug demo choice | `AppModel` |
 | `PortalServiceSheet` | WKWebView + cookie import | `PortalServiceSheet` + bridge |
 | `WebSignInView` | official login web view | cookie import → `signInWithWebCookies` |
 
@@ -211,9 +213,10 @@ LivePortalClient POSTs WebForms + code
         └── captchaIncorrect → keep sheet, fetch fresh image
 ```
 
-The image is displayed with `.interpolation(.none)` and no image processing. Demo mode
-replaces it with an explicitly fictional “DEMO” placeholder; any non-empty code is accepted
-without network access.
+The image is displayed with `.interpolation(.none)` and no image processing. Debug demo
+mode replaces it with an explicitly fictional “DEMO” placeholder; any non-empty code is
+accepted without network access. Release builds always show the portal image and never
+contain the demo placeholder.
 
 ### 4.5 Web fallback
 
@@ -254,18 +257,20 @@ shared device cannot show one student’s cached record to another. Sign-out als
 The cache is best-effort: save/load failures are ignored and the live portal remains the
 source of truth.
 
-### 4.7 Demo mode
+### 4.7 Demo mode (Debug only)
 
-Demo mode is selected by:
+Demo mode is compiled only into Debug builds and is selected by:
 
-- the “Explore with fictional demo data” button,
-- the persistent `campus.demoMode` user default,
+- the “Explore with fictional demo data” button (Debug UI only),
+- the persistent `portico.demoMode` user default,
 - or the `-demo` launch argument (useful for screenshots and UI tests).
 
 `DemoData` provides a fictional student, attendance, fees, registration, results, and
-captcha placeholders. The demo client is entirely in-memory; no portal request is made.
-The UI labels demo content clearly. Leaving demo restores the live session from the
-Keychain if one is still valid.
+captcha placeholders. `MockPortalClient` and `DemoData` are wrapped in `#if DEBUG`; Release
+compilation excludes them, the demo entry point becomes a no-op, and the release UI has no
+demo button or banner. `-demo` is therefore ignored by the shipped app. The demo client is
+entirely in-memory; no portal request is made. The UI labels demo content clearly. Leaving
+demo restores the live session from the Keychain if one is still valid.
 
 ### 4.8 Concurrency
 
@@ -305,8 +310,8 @@ Keychain if one is still valid.
    warning because the portal provides no confirmation dialog.
 6. **Host restriction.** Redirects are restricted to the portal host; portal errors are
    classified rather than followed into arbitrary locations.
-7. **Safe demo separation.** Demo mode uses a separate client and never reads live cookies
-   or cache into its screens.
+7. **Safe demo separation.** Debug demo mode uses a separate client, never reads live
+   cookies or cache into its screens, and is compiled out of Release entirely.
 
 ## 6. Failure handling
 
@@ -316,6 +321,7 @@ Keychain if one is still valid.
 | Expired session during a request | Clear in-memory session data, show “Session ended” once, return to sign-in |
 | Wrong captcha | Keep captcha sheet open, explain, fetch a fresh image |
 | Wrong credentials | Explain; fetch a fresh login captcha |
+| Invisible reCAPTCHA rejection | Explain that the native request cannot complete browser verification; point to the official portal sign-in page |
 | Portal busy / 5xx | Non-destructive message with a retry path |
 | Parse change | “Could not read the … page. The portal may have changed.” with retry |
 | Network failure | “Could not reach the portal. Check your connection.” |
@@ -333,8 +339,9 @@ Keychain if one is still valid.
   - services search → Awards,
   - Cancel Bus extra warning and cancel path,
   - web-form confirmation → portal sheet.
-- A live fallback smoke test opens the official login page in `WKWebView` and verifies the
-  web view and cancel path. It requires network access.
+- A live fallback smoke test resets the Keychain and `WKWebsiteDataStore`, opens the
+  official login page in `WKWebView`, and verifies the web view and cancel path. It
+  requires network access.
 - Screenshots are taken for iPhone light/dark, iPad sidebar, and accessibility Dynamic Type
   during validation.
 
@@ -344,4 +351,4 @@ Keychain if one is still valid.
 - No background refresh, push notifications, or offline write queue.
 - No analytics, tracking, advertising, or third-party crash SDK.
 - No attempt to reverse-engineer or bypass reCAPTCHA v3.
-- No claim that Campus is an official record.
+- No claim that Portico is an official record.

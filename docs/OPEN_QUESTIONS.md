@@ -10,7 +10,7 @@ Last updated: 2026-11-03
 - [x] Which front-end stack is used?
   - ASP.NET WebForms behind MVC-style routes.
 - [x] Is a desktop user agent required?
-  - Yes. The IIS front end returns `403 - Forbidden` for unknown/mobile agents. Campus uses
+  - Yes. The IIS front end returns `403 - Forbidden` for unknown/mobile agents. Portico uses
     a desktop Chrome UA for native requests and the web fallback.
 - [x] Where is the login captcha?
   - `/capcha.aspx` → 301 → `/capcha?t=<epoch>` → JPEG (95 × 30 observed).
@@ -26,7 +26,7 @@ Last updated: 2026-11-03
   - 302 to `/Account/Login?ReturnUrl=...`.
 - [x] How is logout performed?
   - The authenticated Dashboard has a “Log off” anchor with a `__doPostBack` event target.
-    `/Account/Logout` is not a valid route. Campus always wipes locally even if this fails.
+    `/Account/Logout` is not a valid route. Portico always wipes locally even if this fails.
 - [x] Is daily attendance available?
   - No. It currently returns `/ErrorPage?type=error` (“Server Busy”). Monthly attendance is
     supported and works.
@@ -34,10 +34,18 @@ Last updated: 2026-11-03
   - Yes, with the desktop UA and desktop content mode. Default WKWebView UA produced a 403
     page. The official login page and captcha render in the fallback.
 - [x] What does the portal publish for results?
-  - Semester SGPA and course grades. It does not publish a CGPA. Campus calculates a
+  - Semester SGPA and course grades. It does not publish a CGPA. Portico calculates a
     credit-weighted CGPA and labels it as calculated.
+- [x] How are live Results course rows shaped?
+  - Seven cells: S.No, Course Id, Course Code, Course Name, Credits, Grade, Marks. The
+    parser maps by header name and keeps a six-cell legacy fallback, so credit-bearing
+    totals and the calculated CGPA do not silently become zero.
+- [x] Is invisible Google reCAPTCHA present on the login page?
+  - Yes. The page includes `g-recaptcha-response` and a reCAPTCHA v3 script. Portico
+    detects it and reports browser verification separately from a wrong image code. The
+    server’s exact enforcement is still tracked below.
 - [x] How are attendance courses with no classes represented?
-  - The summary table may be absent. Campus retains a zero-class row with “No classes
+  - The summary table may be absent. Portico retains a zero-class row with “No classes
     recorded” rather than dropping the course.
 
 ## Login and session
@@ -48,7 +56,7 @@ Last updated: 2026-11-03
     the guaranteed path.
 - [ ] What is the exact captcha TTL, and does requesting a new image invalidate the previous
   code?
-  - Campus conservatively treats every code as single-use.
+  - Portico conservatively treats every code as single-use.
 - [ ] Is the image captcha bound to `ASP.NET_SessionId` only, or also to auth state?
 - [ ] What are the exact login failure messages and their HTML containers for:
   - wrong captcha,
@@ -63,7 +71,7 @@ Last updated: 2026-11-03
 - [ ] Does the portal rotate/revoke auth cookies on logout, or only clear browser cookies?
 - [ ] Is there a cheaper keep-alive endpoint than AccountDetails?
 - [ ] What is the exact expired-session shape in every context (full page, AJAX, download)?
-  - Campus currently classifies redirects, login-like 200 responses, AJAX `pageRedirect`,
+  - Portico currently classifies redirects, login-like 200 responses, AJAX `pageRedirect`,
     and 401/403 login bodies.
 
 ## Navigation and modules
@@ -87,8 +95,8 @@ Last updated: 2026-11-03
 ## Write forms and safety
 
 - [ ] Exact confirmation behavior on the portal for each destructive service, especially
-  Cancel Bus. Campus assumes none for Cancel Bus and always adds its own warning.
-- [ ] Whether any write form auto-submits on page load. Campus never relies on this; the
+  Cancel Bus. Portico assumes none for Cancel Bus and always adds its own warning.
+- [ ] Whether any write form auto-submits on page load. Portico never relies on this; the
   web view is opened only after confirmation and the app itself never submits.
 - [ ] Which routes initiate payment or irreversible account changes? These remain web-only
   and are never automated.

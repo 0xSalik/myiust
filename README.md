@@ -1,6 +1,6 @@
-# Campus
+# Portico
 
-**Campus** is a native SwiftUI iPhone and iPad client for the IUST student portal at
+**Portico** is a native SwiftUI iPhone and iPad client for the IUST student portal at
 `https://studentservice.iust.ac.in/`. It is an independent, unofficial client. It is not
 affiliated with, endorsed by, or operated by the Islamic University of Science and
 Technology. The official portal remains the source of truth for every record, fee,
@@ -8,7 +8,7 @@ notice, and submission.
 
 The app uses the portal only as a backend. Native screens cover the read-only parts of
 the portal; a `WKWebView` fallback opens the real portal page for sign-in and for forms
-that Campus does not model natively.
+that Portico does not model natively.
 
 ## Highlights
 
@@ -18,7 +18,7 @@ that Campus does not model natively.
   multiple windows, each with its own app model.
 - **Real portal data.** Native sign-in challenge, monthly attendance, results, fees,
   receipts, registration details, and service discovery.
-- **Captcha stays human.** Campus displays the portal image untouched. It never reads,
+- **Captcha stays human.** Portico displays the portal image untouched. It never reads,
   solves, bypasses, replays, or outsources a captcha. Results, Awards, and Courses for Exam
   require a fresh portal code.
 - **Calm session handling.** Cookies are restored from the Keychain at launch. An expired
@@ -26,12 +26,13 @@ that Campus does not model natively.
 - **Read-only cache.** Profile, attendance, results, fees, and registration snapshots are
   cached in SwiftData for quick relaunches. Passwords, cookies, captcha images, and raw
   HTML are never written to that cache.
-- **Demo mode.** Fictional data for exploring the interface without touching the portal.
-  The demo captcha is clearly labelled as a placeholder and is not a real challenge.
+- **Demo mode in Debug only.** Fictional data for exploring the interface without touching
+  the portal. Demo code and demo entry points are compiled out of the Release IPA; the
+  shipped app can only use a real portal session.
 - **Accessibility-minded.** System fonts and semantic colors, Dynamic Type, dark mode,
   VoiceOver labels/hints, and native controls throughout.
 - **Safety rails for forms.** Every write-form link opens only after a native confirmation
-  alert. Destructive services get an extra warning. Campus never fills or submits a form
+  alert. Destructive services get an extra warning. Portico never fills or submits a form
   in the web view.
 
 ## Screens
@@ -45,7 +46,7 @@ that Campus does not model natively.
 | Fees | Balance, receipt list, and receipt detail via the portal print postback |
 | Registration | Registered courses for the selected session |
 | Awards / Courses for Exam | Captcha-gated generic portal tables, with the official page as fallback |
-| Profile | Student details, contact links, settings, demo mode, and sign-out |
+| Profile | Student details, contact links, settings, Debug-only demo mode, and sign-out |
 | Settings | Privacy, cache, safety notes, captcha policy, and version |
 
 ## Requirements
@@ -67,35 +68,56 @@ make build
 make run
 ```
 
-To explore without a portal account:
+To explore without a portal account in a **Debug build**:
 
 ```sh
 make run-demo
 ```
 
-Or launch the installed app with the `-demo` argument. Demo mode is also available from
-the sign-in screen; it uses fictional student data only.
+Or launch the Debug app with the `-demo` argument. Demo mode is also available from the
+sign-in screen; it uses fictional student data only. Release builds ignore the demo launch
+argument and do not contain the demo UI or demo data.
 
-The generated `Campus.xcodeproj` is intentionally gitignored. `project.yml` is the source
+The generated `Portico.xcodeproj` is intentionally gitignored. `project.yml` is the source
 of truth for targets and build settings.
+
+## Install the release IPA
+
+A prebuilt unsigned IPA is available from
+[GitHub Releases](https://github.com/0xSalik/portico/releases/latest). It must be signed
+with your own Apple ID by Sideloadly, AltStore, or Xcode before iOS will install it. See
+[`docs/INSTALL.md`](docs/INSTALL.md) for step-by-step iPhone/iPad instructions, Developer
+Mode, certificate trust, and the 7-day free-account refresh cycle.
+
+To build the same unsigned artifact yourself:
+
+```sh
+make release-ipa
+# → dist/Portico-1.0.0.ipa
+```
+
+The command builds `Release` for `generic/platform=iOS` with code signing disabled and
+packages `Payload/Portico.app` without committing the binary. The IPA is deliberately
+unsigned; signing happens on your Mac/PC with your Apple ID through the installation tool.
 
 ## Make targets
 
 | Command | Purpose |
 |---|---|
-| `make generate` | Regenerate `Campus.xcodeproj` from `project.yml` |
+| `make generate` | Regenerate `Portico.xcodeproj` from `project.yml` |
 | `make build` | Build for the simulator (`SIMULATOR`, `SIMULATOR_OS` overridable) |
 | `make test` | Run PortalKit tests and the UI test suite |
 | `make test-portalkit` | Run only the parser/session tests; no portal network needed |
 | `make run` | Build, boot the simulator, install, and launch |
-| `make run-demo` | Same as `run`, but launches with `-demo` |
+| `make run-demo` | Same as `run`, but launches a Debug build with `-demo` |
+| `make release-ipa` | Build the Release app and package `dist/Portico-1.0.0.ipa` |
 | `make clean` | Remove Xcode and SwiftPM build products |
 | `make distclean` | Also remove the generated Xcode project and SwiftPM build |
 
 Examples:
 
 ```sh
-make run SIMULATOR="iPad Pro 11-inch (M5)" SIMULATOR_OS="latest"
+make run SIMULATOR="iPad Pro 11-inch (M5)" SIMULATOR_OS="26.5"
 make test SIMULATOR="iPhone 17 Pro" SIMULATOR_OS="26.5"
 ```
 
@@ -110,15 +132,25 @@ make test SIMULATOR="iPhone 17 Pro" SIMULATOR_OS="26.5"
 The native form forwards the registration number, password, and the human-entered portal
 code to the official `Account/Login` form. The portal’s image captcha is displayed
 unmodified. Captchas are single-use; a failed attempt deliberately requests a fresh image.
+The POST includes browser-like `Origin` and `Referer` headers, and the image request uses
+the login page as its referrer, matching a normal browser flow.
 
-The portal also embeds an invisible Google reCAPTCHA v3 script. It is unknown whether the
-server enforces its token. If native sign-in is rejected because of that extra challenge,
-use the web fallback. This is why Campus ships both.
+The portal also embeds an invisible Google reCAPTCHA v3 script and a `g-recaptcha-response`
+field. Portico detects the field and exposes `hasBrowserVerification`, but it cannot
+generate a valid browser token for a native URLSession request. Whether the server enforces
+that token is still unconfirmed; a rejection with no other message is reported as a browser
+verification problem rather than blaming the image code. If native sign-in is rejected,
+use the web fallback. This is why Portico ships both.
+
+Captcha entry uses a custom ASCII keypad (`CaptchaCodeField`). It avoids device keyboard
+language switching, autocorrection, repeated input, backspace surprises, and simulator
+hardware-keyboard shortcuts such as `4`. Paste and a physical keyboard still work, and the
+entered code is never stored.
 
 ### Web fallback
 
 “Use the portal sign-in page” opens the official login page in `WKWebView`. The human
-signs in there; Campus only imports the resulting portal cookies after the portal sets an
+signs in there; Portico only imports the resulting portal cookies after the portal sets an
 authentication cookie. Password entry stays inside the real portal page. The fallback uses
 a desktop-class user agent because the portal’s front end rejects unknown/mobile agents
 with a 403.
@@ -129,24 +161,26 @@ with a 403.
 - “Remember me on this device” stores the registration number and password in the
   Keychain, not in files, logs, or fixtures. Leaving it off removes any previously saved
   credentials.
-- Signing out wipes the portal session, saved credentials, and cached snapshots. The
-  portal’s real logout postback is attempted first when available.
-- Demo mode never contacts the portal and never writes demo data to the cache.
+- Signing out wipes the portal session, saved credentials, cached snapshots, and the
+  fallback browser’s `WKWebsiteDataStore` cookies. The portal’s real logout postback is
+  attempted first when available.
+- Debug demo mode never contacts the portal and never writes demo data to the cache. It is
+  not present in Release builds.
 
 ## Safety and privacy
 
-Campus is deliberately conservative about actions that can change a student’s account or
+Portico is deliberately conservative about actions that can change a student’s account or
 services:
 
 - Native screens are read-only. The app does not submit write forms.
 - Every web-form entry point first shows a native confirmation alert. The alert states
-  that Campus will not fill or submit the official page.
+  that Portico will not fill or submit the official page.
 - Destructive services (routes containing “cancel”) use a destructive button and an extra
   warning. **The app never clicks or submits “Cancel Bus”.** That portal page has no
   portal-side confirmation dialog, so opening it is treated as especially sensitive.
 - No JavaScript is injected to fill or submit forms. `PortalWebView` only imports cookies.
 - Captchas are always typed by a human. Do not automate, OCR, share, or replay them.
-- The portal is the source of truth. If a reading in Campus looks wrong, verify it on the
+- The portal is the source of truth. If a reading in Portico looks wrong, verify it on the
   portal before acting.
 
 Do not commit real cookies, credentials, captcha images, authenticated HTML, or personal
@@ -167,13 +201,13 @@ PortalKit/                   Local Swift package
     Session/                 Cookie jar, keychain vault, serialized PortalSession
     Parsing/                 SwiftSoup parsers for portal HTML
     WebForms/                PageState, postback encoding, AJAX deltas, captcha forms
-    Services/                Live, mock, and demo clients + service catalog
+    Services/                Live client, Debug-only mock/demo clients, service catalog
   Tests/PortalKitTests/      Parser, calculator, cookie, and demo tests
 UITests/                     XCUITest flows against demo + live fallback
 synthetic test HTML/               Sanitized HTML fixtures
-docs/                        Portal map, architecture, status, open questions
+docs/                        Portal map, architecture, status, install guide, open questions
 project.yml                  XcodeGen source of truth
-Makefile                     generate / build / test / run
+Makefile                     generate / build / test / run / release-ipa
 ```
 
 ## Architecture in one minute
@@ -190,7 +224,8 @@ error state. Views read it through the SwiftUI environment and call async method
   WebForms postbacks; parsers extract profile, registration, attendance, results, fees,
   receipts, and captcha forms.
 - `LivePortalClient` implements the portal flows. `MockPortalClient` and `DemoData` power
-  offline demo mode without duplicating view code.
+  offline demo mode in Debug builds only; both are excluded from Release compilation, as
+  is the demo entry point in `AppModel`.
 
 The fallback browser is never the primary interface. It is a deliberate escape hatch for
 sign-in and unmodelled forms, and it shares cookies with the native session only through
@@ -206,9 +241,15 @@ See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the fuller version and
 - A desktop Chrome user agent is required by the IIS front end.
 - The image captcha endpoint is `/capcha.aspx` → `/capcha?t=...`. Captcha images are
   fetched fresh and never cached in the app.
-- The portal publishes SGPA, not CGPA. Campus calculates a credit-weighted CGPA from the
+- The portal publishes SGPA, not CGPA. Portico calculates a credit-weighted CGPA from the
   published course grades and labels it “Calculated CGPA”. Treat it as a convenience, not
   an official record.
+- Live Results tables place Course Id in its own column. The parser maps columns by header
+  name and falls back to the older six-cell layout, so credits, marks, and the calculated
+  CGPA stay correct. The authenticated Results page has been parsed as 4 semesters,
+  35 courses, and 81 total credits without exposing the page outside the local machine.
+- Sign-out and the UI-test reset clear the fallback browser’s persistent website data; a
+  signed-in `WKWebView` session cannot survive after the app session is wiped.
 - “Daily Attendance” currently returns the portal’s `Server Busy` error page. Monthly
   attendance works and remains the supported view.
 
@@ -216,14 +257,18 @@ See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the fuller version and
 
 - Native password sign-in has not been verified against a real account because the
   reCAPTCHA v3 enforcement question is unresolved. The web fallback is the guaranteed
-  path.
+  path. Do not enter your password or captcha into a chat, issue, or log when testing.
 - Live Awards and Courses for Exam captcha flows are implemented but not fully verified;
   one live challenge request returned an HTTP 301. Both screens can open the official page.
 - Day-by-day attendance is unavailable while the portal returns `Server Busy`.
 - There is no push notification integration, offline write queue, payment initiation, or
   native write-form submission by design.
-- The project uses the placeholder bundle identifier `com.example.campus`. Change
-  `PRODUCT_BUNDLE_IDENTIFIER` in `project.yml` before shipping.
+- The release IPA is **unsigned**. iOS requires it to be signed with your Apple ID by
+  Sideloadly, AltStore, or Xcode. A free Apple ID installation expires after 7 days and
+  must be refreshed. The bundle identifier is `com.salikkhan.portico`; change it in
+  `project.yml` if it conflicts with another app on your account.
+- The Release IPA contains no demo mode: demo UI, demo data, and the `-demo` launch path
+  are compiled out. Use a Debug build if you want the offline demo.
 
 ## Documentation
 
@@ -234,6 +279,6 @@ See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the fuller version and
 
 ## Disclaimer
 
-Campus is an unofficial student project. It is not affiliated with or endorsed by the
+Portico is an unofficial student project. It is not affiliated with or endorsed by the
 Islamic University of Science and Technology. Use it at your own risk. Always verify
 attendance, results, fees, registrations, and service changes on the official portal.
