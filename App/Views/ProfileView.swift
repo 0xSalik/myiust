@@ -1,0 +1,311 @@
+import SwiftUI
+import PortalKit
+
+struct ProfileView: View {
+    @Environment(AppModel.self) private var model
+
+    @State private var showSignOut = false
+    @State private var showDemoConfirm = false
+    @State private var showPasswordPortal = false
+
+    var body: some View {
+        Group {
+            if let profile = model.profile {
+                profileList(profile)
+            } else if model.isLoadingDashboard {
+                ProgressView("Loading your profile…")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                ContentUnavailableView {
+                    Label("Profile unavailable", systemImage: "person.crop.circle.badge.exclamationmark")
+                } description: {
+                    Text(model.homeError ?? "Campus could not load your portal profile.")
+                } actions: {
+                    Button("Try again") {
+                        Task { await model.refreshHome() }
+                    }
+                }
+            }
+        }
+        .navigationTitle("Profile")
+        .task {
+            await model.loadHome()
+            await model.loadRegistrationIfNeeded()
+        }
+        .confirmationDialog(
+            "Sign out of Campus?",
+            isPresented: $showSignOut,
+            titleVisibility: .visible
+        ) {
+            Button("Sign out", role: .destructive) {
+                Task { await model.signOut() }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This clears the portal session and cached snapshots from this device. It does not change anything on the portal.")
+        }
+        .confirmationDialog(
+            "Open demo mode?",
+            isPresented: $showDemoConfirm,
+            titleVisibility: .visible
+        ) {
+            Button("Open demo mode") {
+                model.enterDemo()
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Demo mode uses fictional data and never contacts the portal. Your live session stays available on this device, and you can leave demo mode at any time.")
+        }
+        .sheet(isPresented: $showPasswordPortal) {
+            PortalServiceSheet(
+                item: ServiceItem(
+                    title: "Change Password",
+                    route: "/Account/ManagePassword",
+                    group: "Account",
+                    kind: .webForm,
+                    systemImage: "key"
+                )
+            )
+        }
+    }
+
+    private func profileList(_ profile: StudentProfile) -> some View {
+        List {
+            Section {
+                HStack(alignment: .center, spacing: 14) {
+                    Image(systemName: "person.crop.circle.fill")
+                        .font(.system(size: 50))
+                        .foregroundStyle(.tint)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(profile.name)
+                            .font(.title2.bold())
+                        Text("\(profile.programme) · Semester \(profile.semester)")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                        if model.isDemo {
+                            Label("Demo mode · fictional data", systemImage: "sparkles")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                .padding(.vertical, 4)
+            }
+
+            Section("Student") {
+                LabeledContent("Registration", value: profile.registrationNumber)
+                LabeledContent("Roll number", value: profile.rollNumber)
+                LabeledContent("Batch", value: profile.batch)
+                LabeledContent("Programme", value: profile.programme)
+                LabeledContent("Semester", value: profile.semester)
+                if !profile.parentage.isEmpty {
+                    LabeledContent("Parentage", value: profile.parentage)
+                }
+            }
+
+            Section("Contact") {
+                if let email = profile.email, !email.isEmpty {
+                    LabeledContent("Email") {
+                        if let url = URL(string: "mailto:\(email)") {
+                            Link(email, destination: url)
+                        } else {
+                            Text(email)
+                        }
+                    }
+                }
+                if let phone = profile.phone, !phone.isEmpty {
+                    LabeledContent("Phone") {
+                        if let url = URL(string: "tel:\(phone.filter { $0.isNumber || $0 == "+" })") {
+                            Link(phone, destination: url)
+                        } else {
+                            Text(phone)
+                        }
+                    }
+                }
+                if let address = profile.address, !address.isEmpty {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Address")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Text(address)
+                    }
+                }
+            }
+
+            Section("Academics") {
+                LabeledContent("Calculated CGPA", value: model.cgpaText)
+                LabeledContent("Attendance", value: model.overallAttendanceText)
+                LabeledContent("Dues", value: model.duesText)
+                NavigationLink {
+                    RegistrationDetailView()
+                } label: {
+                    Label("Registered courses", systemImage: "list.bullet.rectangle")
+                }
+            }
+
+            Section {
+                NavigationLink {
+                    SettingsView()
+                } label: {
+                    Label("Settings and privacy", systemImage: "gearshape")
+                }
+
+                if model.isDemo {
+                    Button("Leave demo mode") {
+                        Task { await model.leaveDemo() }
+                    }
+                } else {
+                    Button("Open demo mode") {
+                        showDemoConfirm = true
+                    }
+                }
+
+                Button("Change password on the portal") {
+                    showPasswordPortal = true
+                }
+            } header: {
+                Text("Campus")
+            } footer: {
+                Text("Password changes are handled only on the official portal page. Campus never asks for a new password.")
+            }
+
+            Section {
+                if model.isDemo {
+                    Button("Leave demo mode", role: .destructive) {
+                        Task { await model.leaveDemo() }
+                    }
+                } else {
+                    Button("Sign out", role: .destructive) {
+                        showSignOut = true
+                    }
+                }
+            }
+
+            Section {
+                Text("Campus is an unofficial client and is not affiliated with IUST. The official student portal remains the source of truth for records, fees, and notices.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .refreshable { await model.refreshHome() }
+    }
+}
+
+struct SettingsView: View {
+    @Environment(AppModel.self) private var model
+
+    @State private var showSignOut = false
+    @State private var showClearCache = false
+    @State private var showDemoConfirm = false
+
+    var body: some View {
+        List {
+            Section {
+                if model.isDemo {
+                    Button("Leave demo mode") {
+                        Task { await model.leaveDemo() }
+                    }
+                } else {
+                    Button("Open demo mode") {
+                        showDemoConfirm = true
+                    }
+                }
+            } header: {
+                Text("Mode")
+            } footer: {
+                Text("Demo mode is entirely offline and uses fictional student data. It is useful for exploring the layout without signing in.")
+            }
+
+            Section {
+                Button("Clear cached portal snapshots", role: .destructive) {
+                    showClearCache = true
+                }
+                if model.isDemo {
+                    Text("Demo data is not written to the snapshot cache.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            } header: {
+                Text("Data & privacy")
+            } footer: {
+                Text("Campus caches read-only profile, attendance, results, fees, and registration snapshots on this device. It never caches passwords, cookies, captcha images, or raw HTML.")
+            }
+
+            Section {
+                Text("Campus displays portal captcha images untouched. A human must type every code. The app never reads, solves, replays, or outsources a captcha.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                Text("Campus never submits a write form automatically. When you open a portal form, you are in the official portal page.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            } header: {
+                Text("Safety")
+            }
+
+            Section {
+                Button("Sign out", role: .destructive) {
+                    showSignOut = true
+                }
+            } header: {
+                Text("Session")
+            } footer: {
+                Text("Signing out clears the portal session and cached portal snapshots from this device.")
+            }
+
+            Section {
+                LabeledContent("Version", value: model.appVersion)
+                Text("Campus is an unofficial client and is not affiliated with or endorsed by the Islamic University of Science and Technology.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            } header: {
+                Text("About")
+            }
+        }
+        .navigationTitle("Settings")
+        .navigationBarTitleDisplayMode(.inline)
+        .confirmationDialog(
+            "Sign out of Campus?",
+            isPresented: $showSignOut,
+            titleVisibility: .visible
+        ) {
+            Button("Sign out", role: .destructive) {
+                Task { await model.signOut() }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This clears the portal session and cached snapshots from this device. It does not change anything on the portal.")
+        }
+        .confirmationDialog(
+            "Clear cached portal snapshots?",
+            isPresented: $showClearCache,
+            titleVisibility: .visible
+        ) {
+            Button("Clear cache", role: .destructive) {
+                model.clearCache()
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This removes read-only portal data from this device. Your current portal session is not affected.")
+        }
+        .confirmationDialog(
+            "Open demo mode?",
+            isPresented: $showDemoConfirm,
+            titleVisibility: .visible
+        ) {
+            Button("Open demo mode") {
+                model.enterDemo()
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Demo mode uses fictional data and never contacts the portal. Your live session stays available on this device.")
+        }
+    }
+}
+
+#Preview {
+    NavigationStack {
+        ProfileView()
+            .environment(AppModel.previewModel())
+    }
+}

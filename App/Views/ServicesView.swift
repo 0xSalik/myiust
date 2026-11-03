@@ -1,0 +1,208 @@
+import SwiftUI
+import PortalKit
+
+enum ServiceDestination: Hashable {
+    case awards
+    case coursesForExam
+    case registration
+    case fees
+}
+
+struct ServicesView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.openURL) private var openURL
+
+    @State private var search = ""
+    @State private var selectedWebService: ServiceItem?
+    @State private var pendingDestructiveService: ServiceItem?
+
+    var body: some View {
+        List {
+            ForEach(sections, id: \.0) { group, items in
+                Section(group) {
+                    ForEach(items) { item in
+                        row(for: item)
+                    }
+                }
+            }
+
+            Section {
+                Text("Portal forms open the official page only after your confirmation. Campus never fills or submits a write form automatically. Destructive services show an extra warning.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .navigationTitle("Services")
+        .searchable(text: $search, prompt: "Search services")
+        .navigationDestination(for: ServiceDestination.self) { destination in
+            switch destination {
+            case .awards:
+                AwardsView()
+            case .coursesForExam:
+                CoursesForExamView()
+            case .registration:
+                RegistrationDetailView()
+            case .fees:
+                FeesView()
+            }
+        }
+        .sheet(item: $selectedWebService) { item in
+            PortalServiceSheet(item: item)
+        }
+        .confirmationDialog(
+            pendingDestructiveService.map { "Open \($0.title)?" } ?? "Open portal page?",
+            isPresented: Binding(
+                get: { pendingDestructiveService != nil },
+                set: { if !$0 { pendingDestructiveService = nil } }
+            ),
+            titleVisibility: .visible,
+            presenting: pendingDestructiveService
+        ) { item in
+            Button("Open official portal page", role: .destructive) {
+                selectedWebService = item
+                pendingDestructiveService = nil
+            }
+            Button("Cancel", role: .cancel) {
+                pendingDestructiveService = nil
+            }
+        } message: { item in
+            Text(warningMessage(for: item))
+        }
+    }
+
+    @ViewBuilder
+    private func row(for item: ServiceItem) -> some View {
+        if let destination = nativeDestination(for: item) {
+            NavigationLink(value: destination) {
+                ServiceLabel(item: item, isDestructive: isDestructive(item))
+            }
+        } else if item.kind == .attendance {
+            Button {
+                model.selectedTab = .attendance
+            } label: {
+                ServiceLabel(item: item, isDestructive: false, showsDisclosure: true)
+            }
+        } else if item.kind == .results {
+            Button {
+                model.selectedTab = .results
+            } label: {
+                ServiceLabel(item: item, isDestructive: false, showsDisclosure: true)
+            }
+        } else if item.kind == .profile {
+            Button {
+                model.selectedTab = .profile
+            } label: {
+                ServiceLabel(item: item, isDestructive: false, showsDisclosure: true)
+            }
+        } else if item.kind == .external {
+            Button {
+                if let url = URL(string: item.route) {
+                    openURL(url)
+                }
+            } label: {
+                ServiceLabel(item: item, isDestructive: false, showsDisclosure: true)
+            }
+        } else {
+            Button {
+                if isDestructive(item) {
+                    pendingDestructiveService = item
+                } else {
+                    selectedWebService = item
+                }
+            } label: {
+                ServiceLabel(item: item, isDestructive: isDestructive(item), showsDisclosure: true)
+            }
+        }
+    }
+
+    private func nativeDestination(for item: ServiceItem) -> ServiceDestination? {
+        switch item.route {
+        case "/Services/Awards":
+            return .awards
+        case "/Services/CoursesForExam":
+            return .coursesForExam
+        case "/Services/RegistrationDetails":
+            return .registration
+        case "/Services/AccountDetails", "/Services/PaymentReceipt":
+            return .fees
+        default:
+            return nil
+        }
+    }
+
+    private func isDestructive(_ item: ServiceItem) -> Bool {
+        let text = "\(item.title) \(item.route)".lowercased()
+        return text.contains("cancel")
+    }
+
+    private func warningMessage(for item: ServiceItem) -> String {
+        if item.title.localizedCaseInsensitiveContains("bus") {
+            return "This opens the official Cancel Bus page. It has no portal-side confirmation dialog. Campus will not click or submit anything, but the next action you take on the portal page is real. Continue only if you intend to cancel your bus service."
+        }
+        return "This page can change or cancel a service immediately. Campus will only open the official page; it never fills or submits the form for you. Check every choice before acting."
+    }
+
+    private var sections: [(String, [ServiceItem])] {
+        let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
+        return ServiceCatalog.grouped().compactMap { group, items in
+            let filtered = items.filter { item in
+                guard !query.isEmpty else { return true }
+                return item.title.localizedCaseInsensitiveContains(query)
+                    || item.route.localizedCaseInsensitiveContains(query)
+                    || item.group.localizedCaseInsensitiveContains(query)
+                    || (item.subtitle?.localizedCaseInsensitiveContains(query) ?? false)
+            }
+            return filtered.isEmpty ? nil : (group, filtered)
+        }
+    }
+}
+
+struct ServiceLabel: View {
+    let item: ServiceItem
+    let isDestructive: Bool
+    var showsDisclosure = false
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 12) {
+            Image(systemName: item.systemImage)
+                .frame(width: 28)
+                .foregroundStyle(.tint)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(item.title)
+                    .foregroundStyle(.primary)
+                if let subtitle = item.subtitle, !subtitle.isEmpty {
+                    Text(subtitle)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                if isDestructive {
+                    Label("Can change or cancel a service", systemImage: "exclamationmark.triangle.fill")
+                        .font(.caption2)
+                        .foregroundStyle(.red)
+                }
+            }
+            Spacer(minLength: 8)
+            if showsDisclosure {
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+                    .accessibilityHidden(true)
+            }
+        }
+        .padding(.vertical, 2)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(
+            "\(item.title)"
+            + (isDestructive ? ", can change or cancel a service" : "")
+        )
+    }
+}
+
+#Preview {
+    NavigationStack {
+        ServicesView()
+            .environment(AppModel.previewModel())
+    }
+}

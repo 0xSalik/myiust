@@ -1,0 +1,861 @@
+import Foundation
+import Observation
+import PortalKit
+
+enum AppPhase: Equatable {
+    case starting
+    case signedOut
+    case signedIn
+}
+
+enum AppTab: String, CaseIterable, Identifiable, Hashable {
+    case home
+    case attendance
+    case results
+    case services
+    case profile
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .home: return "Home"
+        case .attendance: return "Attendance"
+        case .results: return "Results"
+        case .services: return "Services"
+        case .profile: return "Profile"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .home: return "house.fill"
+        case .attendance: return "calendar.badge.clock"
+        case .results: return "chart.bar.doc.horizontal"
+        case .services: return "square.grid.2x2"
+        case .profile: return "person.crop.circle"
+        }
+    }
+}
+
+struct AppMessage: Identifiable, Equatable {
+    let id = UUID()
+    var title: String
+    var message: String
+    var isError: Bool
+}
+
+enum CaptchaModule: Equatable, Sendable {
+    case results
+    case awards(semester: String)
+    case coursesForExam(session: String)
+
+    var title: String {
+        switch self {
+        case .results:
+            return "Results"
+        case .awards:
+            return "Awards"
+        case .coursesForExam:
+            return "Courses for Exam"
+        }
+    }
+
+    var selectionLabel: String? {
+        switch self {
+        case .results:
+            return nil
+        case .awards(let semester):
+            return "Semester \(semester)"
+        case .coursesForExam(let session):
+            return session
+        }
+    }
+}
+
+@MainActor
+@Observable
+final class AppModel {
+    private static let demoKey = "campus.demoMode"
+
+    var phase: AppPhase = .starting
+    var selectedTab: AppTab = .home
+    private(set) var isDemo: Bool
+    private(set) var client: any PortalClient
+
+    var profile: StudentProfile?
+    var dashboard: DashboardSnapshot?
+    var attendance: AttendanceOverview?
+    var results: ResultsSnapshot?
+    var fees: FeeStatement?
+    var registration: RegistrationSnapshot?
+
+    var sessionName: String?
+    var availableSessions: [String] = []
+
+    var loginChallenge: LoginChallenge?
+    var loginChallengeGeneration = 0
+    var loginError: String?
+    var rememberedRegistration = ""
+    var rememberedPassword = ""
+    var hasRememberedCredentials = false
+
+    var captchaModule: CaptchaModule?
+    var captchaChallenge: CaptchaChallenge?
+    var captchaTables: CaptchaSubmission?
+    var captchaTablesModule: CaptchaModule?
+    var captchaError: String?
+    var captchaSheetPresented = false
+    var isLoadingChallenge = false
+    var isSubmittingCaptcha = false
+
+    var message: AppMessage?
+
+    var isLoadingDashboard = false
+    var isLoadingAttendance = false
+    var isLoadingFees = false
+    var isLoadingRegistration = false
+    var isLoadingLogin = false
+    var isLoadingReceipt = false
+
+    var homeError: String?
+    var attendanceError: String?
+    var feesError: String?
+    var registrationError: String?
+    var resultsError: String?
+    var receiptError: String?
+
+    @ObservationIgnored private let defaults = UserDefaults.standard
+    @ObservationIgnored private var cache: SnapshotCache?
+    @ObservationIgnored private var didStart = false
+    @ObservationIgnored private var didLoadRememberedCredentials = false
+
+    init() {
+        let demo = ProcessInfo.processInfo.arguments.contains("-demo")
+            || UserDefaults.standard.bool(forKey: Self.demoKey)
+        isDemo = demo
+        client = demo ? MockPortalClient() : LivePortalClient()
+        cache = try? SnapshotCache()
+        if demo {
+            seedDemo()
+            phase = .signedIn
+        }
+    }
+
+    // MARK: - Lifecycle
+
+    func start() async {
+        guard !didStart else { return }
+        didStart = true
+        guard !isDemo else {
+            seedDemo()
+            phase = .signedIn
+            return
+        }
+        await restoreSession()
+    }
+
+    private func restoreSession() async {
+        isLoadingDashboard = true
+        defer { isLoadingDashboard = false }
+
+        if let live = client as? LivePortalClient {
+            await live.portalSession().loadPersistedCookies()
+        }
+
+        do {
+            guard try await client.restoreSession() else {
+                phase = .signedOut
+                return
+            }
+            phase = .signedIn
+            loadCachedData()
+            do {
+                let snapshot = try await client.dashboard()
+                apply(snapshot)
+                homeError = nil
+            } catch {
+                if consumeSessionExpiry(error) { return }
+                homeError = readable(error)
+            }
+        } catch {
+            phase = .signedOut
+            if !consumeSessionExpiry(error) {
+                loginError = readable(error)
+            }
+        }
+    }
+
+    func prepareLogin() async {
+        guard phase == .signedOut || phase == .starting else { return }
+        await loadRememberedCredentialsIfNeeded()
+        if loginChallenge == nil {
+            await refreshLoginChallenge()
+        }
+    }
+
+    private func loadRememberedCredentialsIfNeeded() async {
+        guard !didLoadRememberedCredentials else { return }
+        didLoadRememberedCredentials = true
+        guard let credentials = await SessionVault.shared.loadCredentials() else { return }
+        rememberedRegistration = credentials.registrationNumber
+        rememberedPassword = credentials.password
+        hasRememberedCredentials = true
+    }
+
+    // MARK: - Sign in
+
+    func refreshLoginChallenge() async {
+        guard !isDemo else {
+            loginChallenge = DemoData.loginChallenge()
+            return
+        }
+        isLoadingChallenge = true
+        defer { isLoadingChallenge = false }
+        do {
+            loginChallenge = try await client.loginChallenge()
+            loginChallengeGeneration += 1
+        } catch {
+            if !consumeSessionExpiry(error) {
+                loginError = "Could not load the portal sign-in page. \(readable(error))"
+            }
+            loginChallenge = nil
+        }
+    }
+
+    func signIn(
+        registrationNumber: String,
+        password: String,
+        captcha: String,
+        remember: Bool
+    ) async -> Bool {
+        guard let challenge = loginChallenge else {
+            loginError = "Get a fresh portal code and try again."
+            return false
+        }
+        guard !registrationNumber.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            loginError = "Enter your registration number."
+            return false
+        }
+        guard !password.isEmpty else {
+            loginError = "Enter your password."
+            return false
+        }
+        guard !captcha.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            loginError = "Enter the characters shown in the portal image."
+            return false
+        }
+
+        isLoadingLogin = true
+        loginError = nil
+        defer { isLoadingLogin = false }
+
+        do {
+            try await client.signIn(
+                registrationNumber: registrationNumber.trimmingCharacters(in: .whitespacesAndNewlines),
+                password: password,
+                captcha: captcha.trimmingCharacters(in: .whitespacesAndNewlines),
+                challenge: challenge
+            )
+            await finishSignIn(
+                remember: remember,
+                registrationNumber: registrationNumber.trimmingCharacters(in: .whitespacesAndNewlines),
+                password: password
+            )
+            return true
+        } catch {
+            if consumeSessionExpiry(error) { return false }
+            loginError = readable(error)
+            // Captchas are single-use. Never reuse a failed challenge.
+            await refreshLoginChallenge()
+            return false
+        }
+    }
+
+    func signInWithWebCookies(_ cookies: [StoredCookie]) async -> Bool {
+        guard !cookies.isEmpty else {
+            loginError = "The portal did not return a session. Try again."
+            return false
+        }
+        isLoadingLogin = true
+        loginError = nil
+        defer { isLoadingLogin = false }
+
+        await client.adoptCookies(cookies)
+        do {
+            guard try await client.restoreSession() else {
+                loginError = "The browser session could not be used by Campus. Try again, or use the portal page for this module."
+                return false
+            }
+            await finishSignIn(remember: false, registrationNumber: "", password: "")
+            return true
+        } catch {
+            if !consumeSessionExpiry(error) {
+                loginError = readable(error)
+            }
+            return false
+        }
+    }
+
+    private func finishSignIn(remember: Bool, registrationNumber: String, password: String) async {
+        phase = .signedIn
+        selectedTab = .home
+        loginChallenge = nil
+        loginError = nil
+        captchaError = nil
+
+        // A fresh authentication starts a fresh cache so one student's cached
+        // snapshot can never appear for another account on a shared device.
+        cache?.clear()
+        loadCachedData()
+
+        if remember, !registrationNumber.isEmpty {
+            await SessionVault.shared.saveCredentials(
+                StoredCredentials(registrationNumber: registrationNumber, password: password)
+            )
+            rememberedRegistration = registrationNumber
+            rememberedPassword = password
+            hasRememberedCredentials = true
+        } else {
+            await SessionVault.shared.deleteCredentials()
+            rememberedPassword = ""
+            hasRememberedCredentials = false
+        }
+
+        do {
+            let snapshot = try await client.dashboard()
+            apply(snapshot)
+            homeError = nil
+        } catch {
+            if consumeSessionExpiry(error) { return }
+            homeError = readable(error)
+        }
+    }
+
+    var portalLoginURL: URL { client.loginURL }
+
+    func signOut() async {
+        phase = .starting
+        await client.signOut()
+        await SessionVault.shared.deleteCredentials()
+        cache?.clear()
+        clearSessionData()
+        hasRememberedCredentials = false
+        rememberedRegistration = ""
+        rememberedPassword = ""
+        loginChallenge = nil
+        loginError = nil
+        defaults.set(false, forKey: Self.demoKey)
+        isDemo = false
+        client = LivePortalClient()
+        selectedTab = .home
+        didStart = true
+        phase = .signedOut
+    }
+
+    // MARK: - Demo
+
+    func enterDemo() {
+        isDemo = true
+        defaults.set(true, forKey: Self.demoKey)
+        client = MockPortalClient()
+        clearSessionData()
+        seedDemo()
+        phase = .signedIn
+        selectedTab = .home
+        message = AppMessage(
+            title: "Demo mode",
+            message: "You are exploring Campus with fictional data. No portal session, credentials, or real student record is being used.",
+            isError: false
+        )
+    }
+
+    func leaveDemo() async {
+        isDemo = false
+        defaults.set(false, forKey: Self.demoKey)
+        client = LivePortalClient()
+        clearSessionData()
+        phase = .starting
+        selectedTab = .home
+        await restoreSession()
+    }
+
+    private func seedDemo() {
+        profile = DemoData.student
+        dashboard = DashboardSnapshot(
+            profile: DemoData.student,
+            services: ServiceCatalog.all,
+            balanceText: DemoData.fees.balanceText
+        )
+        attendance = DemoData.attendance
+        registration = DemoData.registration
+        fees = DemoData.fees
+        availableSessions = [
+            "AUTUMN-2026", "SPRING-2026", "AUTUMN-2025",
+            "SPRING-2025", "AUTUMN-2024", "SPRING-2024"
+        ]
+        sessionName = "AUTUMN-2026"
+        loginChallenge = DemoData.loginChallenge()
+        loginError = nil
+        homeError = nil
+    }
+
+    // MARK: - Dashboard
+
+    func loadHome() async {
+        if isDemo {
+            if dashboard == nil { seedDemo() }
+            return
+        }
+        await loadDashboard(force: false)
+    }
+
+    func refreshHome() async {
+        if isDemo {
+            seedDemo()
+            return
+        }
+        await loadDashboard(force: true)
+    }
+
+    func loadDashboard(force: Bool) async {
+        guard phase == .signedIn else { return }
+        if isDemo {
+            if dashboard == nil { seedDemo() }
+            return
+        }
+        if !force, dashboard != nil, profile != nil { return }
+        if !force, isLoadingDashboard { return }
+        isLoadingDashboard = true
+        defer { isLoadingDashboard = false }
+        do {
+            let snapshot = try await client.dashboard()
+            apply(snapshot)
+            homeError = nil
+        } catch {
+            if consumeSessionExpiry(error) { return }
+            homeError = readable(error)
+        }
+    }
+
+    private func apply(_ snapshot: DashboardSnapshot) {
+        dashboard = snapshot
+        profile = snapshot.profile
+        cache?.save(snapshot.profile, key: CacheKey.profile)
+    }
+
+    // MARK: - Attendance
+
+    func loadAttendanceIfNeeded() async {
+        guard phase == .signedIn else { return }
+        if isDemo {
+            if attendance == nil { seedDemo() }
+            return
+        }
+        if attendance == nil {
+            await loadAttendance()
+        } else if availableSessions.isEmpty {
+            await loadAvailableSessions()
+        }
+    }
+
+    func loadAvailableSessions() async {
+        guard phase == .signedIn, !isDemo else { return }
+        guard availableSessions.isEmpty else { return }
+        do {
+            let sessions = try await client.attendanceSessions()
+            availableSessions = sessions
+            if sessionName == nil { sessionName = sessions.first }
+        } catch {
+            // A session list is a convenience; failure here must not hide attendance.
+        }
+    }
+
+    func loadAttendance(session: String? = nil, force: Bool = false) async {
+        guard phase == .signedIn else { return }
+        if isDemo {
+            if attendance == nil { seedDemo() }
+            return
+        }
+        guard !isLoadingAttendance else { return }
+        if !force, session == nil, attendance != nil {
+            await loadAvailableSessions()
+            return
+        }
+        isLoadingAttendance = true
+        attendanceError = nil
+        defer { isLoadingAttendance = false }
+
+        do {
+            if availableSessions.isEmpty {
+                availableSessions = (try? await client.attendanceSessions()) ?? []
+            }
+            let target = session ?? sessionName ?? availableSessions.first
+            let snapshot = try await client.attendance(session: target)
+            attendance = snapshot
+            sessionName = target ?? snapshot.courses.first?.session
+            if availableSessions.isEmpty, let sessionName {
+                availableSessions = [sessionName]
+            }
+            cache?.save(snapshot, key: CacheKey.attendance)
+        } catch {
+            if consumeSessionExpiry(error) { return }
+            attendanceError = readable(error)
+        }
+    }
+
+    // MARK: - Results and captcha modules
+
+    func beginResults() async {
+        await beginCaptcha(.results)
+    }
+
+    func beginAwards(semester: String) async {
+        await beginCaptcha(.awards(semester: semester))
+    }
+
+    func beginCoursesForExam(session: String) async {
+        await beginCaptcha(.coursesForExam(session: session))
+    }
+
+    func beginCaptcha(_ module: CaptchaModule) async {
+        guard phase == .signedIn else { return }
+        captchaModule = module
+        captchaTables = nil
+        captchaTablesModule = nil
+        captchaError = nil
+        captchaChallenge = nil
+        resultsError = nil
+        isLoadingChallenge = true
+        defer { isLoadingChallenge = false }
+
+        do {
+            let challenge = try await challenge(for: module)
+            captchaChallenge = challenge
+            captchaSheetPresented = true
+        } catch {
+            if consumeSessionExpiry(error) { return }
+            let detail = readable(error)
+            switch module {
+            case .results:
+                resultsError = detail
+            default:
+                message = AppMessage(title: "\(module.title) unavailable", message: detail, isError: true)
+            }
+        }
+    }
+
+    func submitCaptcha(code: String) async {
+        guard let module = captchaModule, let challenge = captchaChallenge else { return }
+        guard !code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            captchaError = "Enter the characters shown in the image."
+            return
+        }
+        isSubmittingCaptcha = true
+        captchaError = nil
+        defer { isSubmittingCaptcha = false }
+
+        do {
+            switch module {
+            case .results:
+                let snapshot = try await client.results(code: code, challenge: challenge)
+                results = snapshot
+                cache?.save(snapshot, key: CacheKey.results)
+                resultsError = nil
+            case .awards:
+                captchaTables = try await client.awards(code: code, challenge: challenge)
+                captchaTablesModule = module
+            case .coursesForExam:
+                captchaTables = try await client.coursesForExam(code: code, challenge: challenge)
+                captchaTablesModule = module
+            }
+            captchaChallenge = nil
+            captchaError = nil
+            captchaSheetPresented = false
+            captchaModule = nil
+        } catch {
+            if consumeSessionExpiry(error) {
+                captchaSheetPresented = false
+                return
+            }
+            if case PortalError.captchaIncorrect = error {
+                captchaError = "That code was not correct. A fresh code was loaded; try the new one."
+                await refreshCaptcha()
+            } else {
+                captchaError = readable(error)
+            }
+        }
+    }
+
+    func refreshCaptcha() async {
+        guard let module = captchaModule else { return }
+        isLoadingChallenge = true
+        defer { isLoadingChallenge = false }
+        do {
+            captchaChallenge = try await challenge(for: module)
+        } catch {
+            if consumeSessionExpiry(error) {
+                captchaSheetPresented = false
+                return
+            }
+            captchaError = "Could not load a fresh code. \(readable(error))"
+        }
+    }
+
+    func cancelCaptcha() {
+        captchaSheetPresented = false
+        captchaChallenge = nil
+        captchaError = nil
+        captchaModule = nil
+    }
+
+    func clearCaptchaTables() {
+        captchaTables = nil
+        captchaTablesModule = nil
+    }
+
+    private func challenge(for module: CaptchaModule) async throws -> CaptchaChallenge {
+        if isDemo {
+            return DemoData.captchaChallenge(purpose: captchaPurpose(for: module))
+        }
+        switch module {
+        case .results:
+            return try await client.resultsChallenge()
+        case .awards(let semester):
+            return try await client.awardsChallenge(semester: semester)
+        case .coursesForExam(let session):
+            return try await client.coursesForExamChallenge(session: session)
+        }
+    }
+
+    private func captchaPurpose(for module: CaptchaModule) -> CaptchaPurpose {
+        switch module {
+        case .results: return .results
+        case .awards: return .awards
+        case .coursesForExam: return .coursesForExam
+        }
+    }
+
+    // MARK: - Fees and registration
+
+    func loadFeesIfNeeded() async {
+        guard phase == .signedIn else { return }
+        if isDemo {
+            if fees == nil { seedDemo() }
+            return
+        }
+        if fees != nil { return }
+        await loadFees(force: false)
+    }
+
+    func loadFees(force: Bool) async {
+        guard phase == .signedIn else { return }
+        if isDemo {
+            if fees == nil { seedDemo() }
+            return
+        }
+        if !force, fees != nil { return }
+        guard !isLoadingFees else { return }
+        isLoadingFees = true
+        feesError = nil
+        defer { isLoadingFees = false }
+        do {
+            let statement = try await client.feeStatement()
+            fees = statement
+            cache?.save(statement, key: CacheKey.fees)
+        } catch {
+            if consumeSessionExpiry(error) { return }
+            feesError = readable(error)
+        }
+    }
+
+    func receiptDetail(_ receipt: FeeReceipt) async -> ReceiptDetail? {
+        guard phase == .signedIn else { return nil }
+        isLoadingReceipt = true
+        receiptError = nil
+        defer { isLoadingReceipt = false }
+        do {
+            return try await client.receiptDetail(receipt)
+        } catch {
+            if consumeSessionExpiry(error) { return nil }
+            receiptError = readable(error)
+            return nil
+        }
+    }
+
+    func loadRegistrationIfNeeded() async {
+        guard phase == .signedIn else { return }
+        if isDemo {
+            if registration == nil { seedDemo() }
+            return
+        }
+        if registration != nil { return }
+        await loadRegistration(force: false)
+    }
+
+    func loadRegistration(force: Bool) async {
+        guard phase == .signedIn else { return }
+        if isDemo {
+            if registration == nil { seedDemo() }
+            return
+        }
+        if !force, registration != nil { return }
+        guard !isLoadingRegistration else { return }
+        isLoadingRegistration = true
+        registrationError = nil
+        defer { isLoadingRegistration = false }
+        do {
+            let snapshot = try await client.registrationDetails(session: nil)
+            registration = snapshot
+            cache?.save(snapshot, key: CacheKey.registration)
+            if availableSessions.isEmpty {
+                availableSessions = [snapshot.session]
+            }
+        } catch {
+            if consumeSessionExpiry(error) { return }
+            registrationError = readable(error)
+        }
+    }
+
+    // MARK: - Web bridge
+
+    func portalCookies() async -> [StoredCookie] {
+        await client.currentCookies()
+    }
+
+    func adoptWebCookies(_ cookies: [StoredCookie]) async {
+        guard !cookies.isEmpty else { return }
+        await client.adoptCookies(cookies)
+        if phase == .signedOut {
+            _ = await signInWithWebCookies(cookies)
+        }
+    }
+
+    // MARK: - Cache
+
+    private func loadCachedData() {
+        guard let cache else { return }
+        if profile == nil, let cached: StudentProfile = cache.load(StudentProfile.self, key: CacheKey.profile) {
+            profile = cached
+        }
+        if attendance == nil, let cached: AttendanceOverview = cache.load(AttendanceOverview.self, key: CacheKey.attendance) {
+            attendance = cached
+        }
+        if results == nil, let cached: ResultsSnapshot = cache.load(ResultsSnapshot.self, key: CacheKey.results) {
+            results = cached
+        }
+        if fees == nil, let cached: FeeStatement = cache.load(FeeStatement.self, key: CacheKey.fees) {
+            fees = cached
+        }
+        if registration == nil, let cached: RegistrationSnapshot = cache.load(RegistrationSnapshot.self, key: CacheKey.registration) {
+            registration = cached
+        }
+    }
+
+    func clearCache() {
+        cache?.clear()
+        message = AppMessage(
+            title: "Cache cleared",
+            message: "Cached attendance, results, fees, and profile snapshots were removed from this device. Your portal session is unchanged.",
+            isError: false
+        )
+    }
+
+    // MARK: - Helpers
+
+    var firstName: String {
+        guard let name = profile?.name.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty else {
+            return "there"
+        }
+        return String(name.split(separator: " ").first ?? Substring(name))
+    }
+
+    var appVersion: String {
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
+        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1"
+        return "\(version) (\(build))"
+    }
+
+    var requiredAttendance: Double {
+        attendance?.requiredPercentage ?? 75
+    }
+
+    var overallAttendanceText: String {
+        guard let attendance else { return "Not loaded" }
+        return String(format: "%.0f%%", attendance.overallPercentage)
+    }
+
+    var cgpaText: String {
+        guard let cgpa = results?.calculatedCGPA else { return "Not loaded" }
+        return String(format: "%.2f", cgpa)
+    }
+
+    var duesText: String {
+        guard let balance = dashboard?.balanceText, !balance.isEmpty else {
+            return "Not loaded"
+        }
+        return balance
+    }
+
+    func dismissMessage() {
+        message = nil
+    }
+
+    private func readable(_ error: Error) -> String {
+        if let portalError = error as? PortalError {
+            return portalError.errorDescription ?? "The portal request failed."
+        }
+        return "The portal request failed. Try again."
+    }
+
+    @discardableResult
+    private func consumeSessionExpiry(_ error: Error) -> Bool {
+        guard let portalError = error as? PortalError, !isDemo else { return false }
+        switch portalError {
+        case .sessionExpired, .notAuthenticated:
+            if phase == .signedIn {
+                phase = .signedOut
+                clearSessionData()
+                message = AppMessage(
+                    title: "Session ended",
+                    message: "Your portal session expired. Sign in again when you are ready. Nothing was submitted.",
+                    isError: false
+                )
+            }
+            return true
+        default:
+            return false
+        }
+    }
+
+    private func clearSessionData() {
+        profile = nil
+        dashboard = nil
+        attendance = nil
+        results = nil
+        fees = nil
+        registration = nil
+        sessionName = nil
+        availableSessions = []
+        homeError = nil
+        attendanceError = nil
+        feesError = nil
+        registrationError = nil
+        resultsError = nil
+        receiptError = nil
+        captchaModule = nil
+        captchaChallenge = nil
+        captchaTables = nil
+        captchaTablesModule = nil
+        captchaError = nil
+        captchaSheetPresented = false
+    }
+
+    private enum CacheKey {
+        static let profile = "profile"
+        static let attendance = "attendance"
+        static let results = "results"
+        static let fees = "fees"
+        static let registration = "registration"
+    }
+}
