@@ -5,7 +5,9 @@ struct ProfileView: View {
     @Environment(AppModel.self) private var model
 
     @State private var showSignOut = false
+    #if DEBUG
     @State private var showDemoConfirm = false
+    #endif
     @State private var showPasswordConfirm = false
     @State private var showPasswordPortal = false
 
@@ -168,7 +170,7 @@ struct ProfileView: View {
                 }
                 #endif
 
-                if !model.isDemo {
+                if model.liveActionsAllowed {
                     Button("Change password on the portal") {
                         showPasswordConfirm = true
                     }
@@ -179,7 +181,7 @@ struct ProfileView: View {
                 Text("Password changes are handled only on the official portal page. Portico never asks for a new password.")
             }
 
-            if !model.isDemo {
+            if model.liveActionsAllowed {
                 Section {
                     Button("Sign out", role: .destructive) {
                         showSignOut = true
@@ -202,7 +204,9 @@ struct SettingsView: View {
 
     @State private var showSignOut = false
     @State private var showClearCache = false
+    #if DEBUG
     @State private var showDemoConfirm = false
+    #endif
 
     var body: some View {
         List {
@@ -228,11 +232,13 @@ struct SettingsView: View {
                 Button("Clear cached portal snapshots", role: .destructive) {
                     showClearCache = true
                 }
+                #if DEBUG
                 if model.isDemo {
                     Text("Demo data is not written to the snapshot cache.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
+                #endif
             } header: {
                 Text("Data & privacy")
             } footer: {
@@ -250,7 +256,7 @@ struct SettingsView: View {
                 Text("Safety")
             }
 
-            if !model.isDemo {
+            if model.liveActionsAllowed {
                 Section {
                     Button("Sign out", role: .destructive) {
                         showSignOut = true
@@ -298,6 +304,17 @@ struct SettingsView: View {
         } message: {
             Text("Demo mode uses fictional data and never contacts the portal. Your live session stays available on this device.")
         }
+        #endif
+    }
+}
+
+private extension AppModel {
+    /// Release builds have no demo session, so live actions are always available.
+    var liveActionsAllowed: Bool {
+        #if DEBUG
+        !isDemo
+        #else
+        true
         #endif
     }
 }

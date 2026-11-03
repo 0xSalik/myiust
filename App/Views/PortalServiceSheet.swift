@@ -37,7 +37,7 @@ struct PortalServiceSheet: View {
                 }
             }
             .safeAreaInset(edge: .bottom) {
-                if !model.isDemo {
+                if livePortalEnabled {
                     Text("Official portal page. Portico does not fill or submit forms for you.")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
@@ -122,8 +122,16 @@ struct PortalServiceSheet: View {
         "\(item.title) \(item.route)".lowercased().contains("cancel")
     }
 
+    private var livePortalEnabled: Bool {
+        #if DEBUG
+        !model.isDemo
+        #else
+        true
+        #endif
+    }
+
     private func loadCookies() async {
-        guard !model.isDemo else {
+        guard livePortalEnabled else {
             cookies = []
             isLoadingCookies = false
             return

@@ -74,7 +74,7 @@ struct AwardsView: View {
             }
             #endif
 
-            if !model.isDemo {
+            if model.portalActionsAvailable {
                 Section {
                     Button {
                         showPortal = true
@@ -178,7 +178,7 @@ struct CoursesForExamView: View {
             }
             #endif
 
-            if !model.isDemo {
+            if model.portalActionsAvailable {
                 Section {
                     Button {
                         showPortal = true
@@ -259,6 +259,17 @@ struct GenericTablesView: View {
             }
         }
         .navigationTitle(title)
+    }
+}
+
+private extension AppModel {
+    /// Release builds have no demo session, so the official portal is always available.
+    var portalActionsAvailable: Bool {
+        #if DEBUG
+        !isDemo
+        #else
+        true
+        #endif
     }
 }
 

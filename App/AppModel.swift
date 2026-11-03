@@ -76,7 +76,9 @@ enum CaptchaModule: Equatable, Sendable {
 @MainActor
 @Observable
 final class AppModel {
+    #if DEBUG
     private static let demoKey = "portico.demoMode"
+    #endif
 
     var phase: AppPhase = .starting
     var selectedTab: AppTab = .home
@@ -133,23 +135,20 @@ final class AppModel {
 
     init() {
         let arguments = ProcessInfo.processInfo.arguments
-        var demoMode = false
-        #if DEBUG
-        demoMode = arguments.contains("-demo")
-            || UserDefaults.standard.bool(forKey: Self.demoKey)
-        #else
-        // Demo mode is compiled only into Debug builds, previews, and UI tests.
-        defaults.removeObject(forKey: Self.demoKey)
-        #endif
         shouldReset = arguments.contains("-reset")
+        #if DEBUG
+        var demoMode = arguments.contains("-demo")
+            || UserDefaults.standard.bool(forKey: Self.demoKey)
         if shouldReset {
             demoMode = false
             defaults.removeObject(forKey: Self.demoKey)
         }
         isDemo = demoMode
-        #if DEBUG
         client = demoMode ? MockPortalClient() : LivePortalClient()
         #else
+        // Demo mode is compiled only into Debug builds, previews, and UI tests.
+        let demoMode = false
+        isDemo = false
         client = LivePortalClient()
         #endif
         cache = try? SnapshotCache()
@@ -372,7 +371,9 @@ final class AppModel {
         rememberedPassword = ""
         loginChallenge = nil
         loginError = nil
+        #if DEBUG
         defaults.set(false, forKey: Self.demoKey)
+        #endif
         isDemo = false
         client = LivePortalClient()
         selectedTab = .home

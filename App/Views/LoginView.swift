@@ -161,7 +161,7 @@ struct LoginView: View {
 
     @ViewBuilder
     private var captchaImage: some View {
-        if let challenge = model.loginChallenge, !model.isDemo {
+        if let challenge = model.loginChallenge, model.showsLiveLoginCaptcha {
             if let image = UIImage(data: challenge.captchaImageData) {
                 Image(uiImage: image)
                     .interpolation(.none)
@@ -198,6 +198,17 @@ struct LoginView: View {
             )
             loginAttemptFailed = !success
         }
+    }
+}
+
+private extension AppModel {
+    /// Release builds never enter demo mode, so the live captcha is always shown.
+    var showsLiveLoginCaptcha: Bool {
+        #if DEBUG
+        !isDemo
+        #else
+        true
+        #endif
     }
 }
 
