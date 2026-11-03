@@ -331,7 +331,8 @@ Keychain if one is still valid.
   - captcha sheet → results,
   - attendance list → course detail → profile,
   - services search → Awards,
-  - Cancel Bus extra warning and cancel path.
+  - Cancel Bus extra warning and cancel path,
+  - web-form confirmation → portal sheet.
 - A live fallback smoke test opens the official login page in `WKWebView` and verifies the
   web view and cancel path. It requires network access.
 - Screenshots are taken for iPhone light/dark, iPad sidebar, and accessibility Dynamic Type

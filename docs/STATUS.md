@@ -36,7 +36,7 @@ committed separately after final validation.
 | Suite | Result |
 |---|---|---|
 | PortalKit `swift test` | 13 tests, 0 failures |
-| Campus UI tests | 5 tests: demo results captcha, attendance + profile, services/Awards, Cancel Bus warning, live portal web fallback |
+| Campus UI tests | 6 tests: demo results captcha, attendance + profile, services/Awards, Cancel Bus warning, web-form confirmation + sheet, live portal web fallback |
 | PortalKit clean build | No compiler warnings in the package after cleanup |
 
 The PortalKit tests cover login parsing, profile/registration, attendance (including the

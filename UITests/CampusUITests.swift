@@ -111,6 +111,33 @@ final class CampusUITests: XCTestCase {
         XCTAssertFalse(app.buttons["Open official portal page"].exists)
     }
 
+    func testWebFormConfirmationOpensSheet() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-demo"]
+        app.launch()
+
+        XCTAssertTrue(app.tabBars.buttons["Services"].waitForExistence(timeout: 8))
+        app.tabBars.buttons["Services"].tap()
+
+        let search = app.searchFields["Search services"]
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.tap()
+        search.typeText("View Lecture Plan")
+        XCTAssertTrue(app.staticTexts["View Lecture Plan"].waitForExistence(timeout: 5))
+        app.staticTexts["View Lecture Plan"].firstMatch.tap()
+
+        let message = app.staticTexts.containing(
+            NSPredicate(format: "label CONTAINS[c] %@", "does not fill or submit the form")
+        ).firstMatch
+        XCTAssertTrue(message.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Cancel"].exists)
+        app.buttons["Open official portal page"].tap()
+
+        XCTAssertTrue(app.navigationBars["View Lecture Plan"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Portal forms are disabled in demo mode"].exists)
+        app.buttons["Done"].tap()
+    }
+
     func testPortalWebFallbackOpens() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-campus.demoMode", "NO"]
