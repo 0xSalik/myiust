@@ -26,7 +26,7 @@ final class SnapshotCache {
 
     init() throws {
         let schema = Schema([CachedSnapshot.self])
-        let configuration = ModelConfiguration("CampusCache", schema: schema)
+        let configuration = ModelConfiguration("PorticoCache", schema: schema)
         container = try ModelContainer(for: schema, configurations: [configuration])
         context = ModelContext(container)
         encoder = JSONEncoder()

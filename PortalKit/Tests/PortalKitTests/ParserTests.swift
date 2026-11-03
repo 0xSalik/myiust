@@ -9,6 +9,7 @@ final class ParserTests: XCTestCase {
         XCTAssertEqual(page.passwordFieldName, "ctl00$MainContent$Password")
         XCTAssertEqual(page.captchaFieldName, "ctl00$MainContent$Capcha")
         XCTAssertEqual(page.rememberFieldName, "ctl00$MainContent$RememberMe")
+        XCTAssertEqual(page.recaptchaFieldName, "g-recaptcha-response")
         XCTAssertEqual(page.submitName, "ctl00$MainContent$ctl07")
         XCTAssertEqual(page.submitValue, "Log in")
         XCTAssertEqual(page.captchaURL?.absoluteString, "https://studentservice.iust.ac.in/capcha.aspx")
@@ -78,7 +79,9 @@ final class ParserTests: XCTestCase {
         XCTAssertEqual(snapshot.semesters[0].courses.count, 2)
         XCTAssertEqual(snapshot.semesters[0].courses[0].courseCode, "SAMPLE-MTH-101")
         XCTAssertEqual(snapshot.semesters[0].courses[0].courseId, "4250")
+        XCTAssertEqual(snapshot.semesters[0].courses[0].credits, 4)
         XCTAssertEqual(snapshot.semesters[0].courses[0].grade, "O")
+        XCTAssertEqual(snapshot.semesters[0].courses[0].marks, 98)
         XCTAssertEqual(snapshot.semesters[0].courses[0].components.count, 3)
         XCTAssertEqual(snapshot.semesters[1].courses[1].title, "Discrete Mathematics")
         XCTAssertEqual(snapshot.totalCredits, 15)
@@ -190,6 +193,57 @@ final class ParserTests: XCTestCase {
         XCTAssertThrowsError(try ResponseClassifier.classify(response)) { error in
             XCTAssertEqual(error as? PortalError, .sessionExpired)
         }
+    }
+
+    func testLoginFailureClassification() {
+        XCTAssertEqual(
+            LoginFailure.classify(
+                messages: ["Please Fill Verification Code."],
+                hasBrowserVerification: true,
+                statusCode: 200
+            ),
+            .captchaIncorrect
+        )
+        XCTAssertEqual(
+            LoginFailure.classify(
+                messages: ["reCAPTCHA verification failed."],
+                hasBrowserVerification: true,
+                statusCode: 200
+            ),
+            .browserVerificationRequired
+        )
+        XCTAssertEqual(
+            LoginFailure.classify(
+                messages: [],
+                hasBrowserVerification: true,
+                statusCode: 200
+            ),
+            .browserVerificationRequired
+        )
+        XCTAssertEqual(
+            LoginFailure.classify(
+                messages: ["Incorrect registration number or password."],
+                hasBrowserVerification: true,
+                statusCode: 200
+            ),
+            .invalidCredentials
+        )
+        XCTAssertEqual(
+            LoginFailure.classify(
+                messages: ["This account is locked."],
+                hasBrowserVerification: false,
+                statusCode: 200
+            ),
+            .accountLocked
+        )
+        XCTAssertEqual(
+            LoginFailure.classify(
+                messages: [],
+                hasBrowserVerification: false,
+                statusCode: 200
+            ),
+            .portalUnavailable("The portal did not accept the sign-in. Try the portal sign-in page.")
+        )
     }
 
     func testDemoClient() async throws {

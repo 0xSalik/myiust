@@ -2,7 +2,7 @@ import SwiftUI
 import PortalKit
 
 /// The guaranteed sign-in fallback. The human signs in on the real portal in a
-/// WKWebView; Campus only imports the resulting cookies after the portal sets
+/// WKWebView; Portico only imports the resulting cookies after the portal sets
 /// an authentication cookie. Password entry never passes through app code.
 struct WebSignInView: View {
     @Environment(AppModel.self) private var model
@@ -49,7 +49,7 @@ struct WebSignInView: View {
                 }
             }
             .safeAreaInset(edge: .bottom) {
-                Text("This is the official portal page. Campus never sees, fills, or submits your password or forms.")
+                Text("This is the official portal page. Portico never sees, fills, or submits your password or forms.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
@@ -98,7 +98,7 @@ struct WebSignInView: View {
                 dismiss()
             } else {
                 completed = false
-                errorMessage = model.loginError ?? "The portal session could not be used by Campus. Try again."
+                errorMessage = model.loginError ?? "The portal session could not be used by Portico. Try again."
             }
         }
     }

@@ -76,7 +76,7 @@ enum CaptchaModule: Equatable, Sendable {
 @MainActor
 @Observable
 final class AppModel {
-    private static let demoKey = "campus.demoMode"
+    private static let demoKey = "portico.demoMode"
 
     var phase: AppPhase = .starting
     var selectedTab: AppTab = .home
@@ -129,14 +129,31 @@ final class AppModel {
     @ObservationIgnored private var cache: SnapshotCache?
     @ObservationIgnored private var didStart = false
     @ObservationIgnored private var didLoadRememberedCredentials = false
+    @ObservationIgnored private var shouldReset = false
 
     init() {
-        let demo = ProcessInfo.processInfo.arguments.contains("-demo")
+        let arguments = ProcessInfo.processInfo.arguments
+        var demoMode = false
+        #if DEBUG
+        demoMode = arguments.contains("-demo")
             || UserDefaults.standard.bool(forKey: Self.demoKey)
-        isDemo = demo
-        client = demo ? MockPortalClient() : LivePortalClient()
+        #else
+        // Demo mode is compiled only into Debug builds, previews, and UI tests.
+        defaults.removeObject(forKey: Self.demoKey)
+        #endif
+        shouldReset = arguments.contains("-reset")
+        if shouldReset {
+            demoMode = false
+            defaults.removeObject(forKey: Self.demoKey)
+        }
+        isDemo = demoMode
+        #if DEBUG
+        client = demoMode ? MockPortalClient() : LivePortalClient()
+        #else
+        client = LivePortalClient()
+        #endif
         cache = try? SnapshotCache()
-        if demo {
+        if demoMode {
             seedDemo()
             phase = .signedIn
         }
@@ -147,6 +164,14 @@ final class AppModel {
     func start() async {
         guard !didStart else { return }
         didStart = true
+        if shouldReset {
+            await SessionVault.shared.deleteAll()
+            await WebCookieBridge.clearPortalData()
+            cache?.clear()
+            rememberedRegistration = ""
+            rememberedPassword = ""
+            hasRememberedCredentials = false
+        }
         guard !isDemo else {
             seedDemo()
             phase = .signedIn
@@ -206,10 +231,12 @@ final class AppModel {
     // MARK: - Sign in
 
     func refreshLoginChallenge() async {
+        #if DEBUG
         guard !isDemo else {
             loginChallenge = DemoData.loginChallenge()
             return
         }
+        #endif
         isLoadingChallenge = true
         defer { isLoadingChallenge = false }
         do {
@@ -284,7 +311,7 @@ final class AppModel {
         await client.adoptCookies(cookies)
         do {
             guard try await client.restoreSession() else {
-                loginError = "The browser session could not be used by Campus. Try again, or use the portal page for this module."
+                loginError = "The browser session could not be used by Portico. Try again, or use the portal page for this module."
                 return false
             }
             await finishSignIn(remember: false, registrationNumber: "", password: "")
@@ -337,6 +364,7 @@ final class AppModel {
         phase = .starting
         await client.signOut()
         await SessionVault.shared.deleteCredentials()
+        await WebCookieBridge.clearPortalData()
         cache?.clear()
         clearSessionData()
         hasRememberedCredentials = false
@@ -354,6 +382,7 @@ final class AppModel {
 
     // MARK: - Demo
 
+    #if DEBUG
     func enterDemo() {
         isDemo = true
         defaults.set(true, forKey: Self.demoKey)
@@ -364,7 +393,7 @@ final class AppModel {
         selectedTab = .home
         message = AppMessage(
             title: "Demo mode",
-            message: "You are exploring Campus with fictional data. No portal session, credentials, or real student record is being used.",
+            message: "You are exploring Portico with fictional data. No portal session, credentials, or real student record is being used.",
             isError: false
         )
     }
@@ -378,8 +407,13 @@ final class AppModel {
         selectedTab = .home
         await restoreSession()
     }
+    #else
+    func enterDemo() {}
+    func leaveDemo() async {}
+    #endif
 
     private func seedDemo() {
+        #if DEBUG
         profile = DemoData.student
         dashboard = DashboardSnapshot(
             profile: DemoData.student,
@@ -397,6 +431,7 @@ final class AppModel {
         loginChallenge = DemoData.loginChallenge()
         loginError = nil
         homeError = nil
+        #endif
     }
 
     // MARK: - Dashboard
@@ -614,9 +649,11 @@ final class AppModel {
     }
 
     private func challenge(for module: CaptchaModule) async throws -> CaptchaChallenge {
+        #if DEBUG
         if isDemo {
             return DemoData.captchaChallenge(purpose: captchaPurpose(for: module))
         }
+        #endif
         switch module {
         case .results:
             return try await client.resultsChallenge()

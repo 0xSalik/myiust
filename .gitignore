@@ -7,11 +7,14 @@
 PortalKit/.build/
 
 # XcodeGen output and local Xcode state
-Campus.xcodeproj/
+*.xcodeproj/
 DerivedData/
 *.xcresult
 *.xcuserstate
 xcuserdata/
+
+# Local release artifacts
+dist/
 
 # Local scratch files
 *.log

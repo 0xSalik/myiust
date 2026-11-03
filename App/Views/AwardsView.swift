@@ -62,15 +62,17 @@ struct AwardsView: View {
                 }
                 .disabled(model.isLoadingChallenge)
             } footer: {
-                Text("Awards are read-only in Campus. The portal's image code is forwarded untouched.")
+                Text("Awards are read-only in Portico. The portal's image code is forwarded untouched.")
             }
 
+            #if DEBUG
             if model.isDemo {
                 Section {
                     Label("Demo mode will show fictional award data.", systemImage: "sparkles")
                         .foregroundStyle(.secondary)
                 }
             }
+            #endif
 
             if !model.isDemo {
                 Section {
@@ -80,7 +82,7 @@ struct AwardsView: View {
                         Label("Open the official Awards page", systemImage: "safari")
                     }
                 } footer: {
-                    Text("Use the official page if the native flow does not work. Campus never submits the page for you.")
+                    Text("Use the official page if the native flow does not work. Portico never submits the page for you.")
                 }
             }
         }
@@ -164,15 +166,17 @@ struct CoursesForExamView: View {
                 }
                 .disabled(model.isLoadingChallenge || session.isEmpty)
             } footer: {
-                Text("This is a read-only eligibility view. Campus does not register you for an exam.")
+                Text("This is a read-only eligibility view. Portico does not register you for an exam.")
             }
 
+            #if DEBUG
             if model.isDemo {
                 Section {
                     Label("Demo mode will show fictional exam-course data.", systemImage: "sparkles")
                         .foregroundStyle(.secondary)
                 }
             }
+            #endif
 
             if !model.isDemo {
                 Section {
@@ -182,7 +186,7 @@ struct CoursesForExamView: View {
                         Label("Open the official Courses for Exam page", systemImage: "safari")
                     }
                 } footer: {
-                    Text("Use the official page if the native flow does not work. Campus never submits the page for you.")
+                    Text("Use the official page if the native flow does not work. Portico never submits the page for you.")
                 }
             }
         }
@@ -247,7 +251,7 @@ struct GenericTablesView: View {
                     }
 
                     Section {
-                        Text("The portal table is shown as returned. Campus does not interpret, change, or submit it.")
+                        Text("The portal table is shown as returned. Portico does not interpret, change, or submit it.")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                     }

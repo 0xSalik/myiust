@@ -10,12 +10,13 @@ struct LoginView: View {
     @State private var captcha = ""
     @State private var remember = false
     @State private var showWebSignIn = false
+    @State private var captchaFocused = false
+    @State private var loginAttemptFailed = false
     @FocusState private var focusedField: Field?
 
     private enum Field {
         case registration
         case password
-        case captcha
     }
 
     var body: some View {
@@ -26,7 +27,7 @@ struct LoginView: View {
                         .font(.system(size: 42))
                         .foregroundStyle(.tint)
                         .accessibilityHidden(true)
-                    Text("Campus")
+                    Text("Portico")
                         .font(.largeTitle.bold())
                     Text("Sign in to your IUST student portal.")
                         .foregroundStyle(.secondary)
@@ -37,6 +38,7 @@ struct LoginView: View {
             Section {
                 TextField("Registration number", text: $registration)
                     .textContentType(.username)
+                    .keyboardType(.asciiCapable)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .focused($focusedField, equals: .registration)
@@ -44,9 +46,15 @@ struct LoginView: View {
                     .onSubmit { focusedField = .password }
                 SecureField("Password", text: $password)
                     .textContentType(.password)
+                    .keyboardType(.asciiCapable)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
                     .focused($focusedField, equals: .password)
                     .submitLabel(.next)
-                    .onSubmit { focusedField = .captcha }
+                    .onSubmit {
+                        focusedField = nil
+                        captchaFocused = true
+                    }
                 Toggle("Remember me on this device", isOn: $remember)
             } header: {
                 Text("Sign in")
@@ -65,18 +73,16 @@ struct LoginView: View {
                     }
                     .disabled(model.isLoadingChallenge || model.isLoadingLogin)
                 }
-                TextField("Characters in the image", text: $captcha)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .focused($focusedField, equals: .captcha)
-                    .submitLabel(.go)
-                    .onSubmit { submit() }
-                    .accessibilityLabel("Portal code")
-                    .accessibilityHint("Type the characters exactly as they appear in the image.")
+                CaptchaCodeField(
+                    text: $captcha,
+                    isFocused: $captchaFocused,
+                    onSubmit: submit
+                )
+                .frame(minHeight: 24)
             } header: {
                 Text("Portal code")
             } footer: {
-                Text("Campus never reads, solves, or remembers the code. Type exactly what you see. Codes are single-use.")
+                Text("Portico never reads, solves, or remembers the code. The ASCII keypad below the field avoids device keyboard languages, autocorrection, and simulator hardware-keyboard shortcuts.")
             }
 
             Section {
@@ -100,6 +106,12 @@ struct LoginView: View {
                         .foregroundStyle(.red)
                         .accessibilityLabel("Sign-in error: \(error)")
                 }
+
+                if loginAttemptFailed, model.loginChallenge?.hasBrowserVerification == true {
+                    Text("The portal also runs an invisible Google reCAPTCHA check. If native sign-in keeps failing, use the portal sign-in page below; it is the reliable path.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
             }
 
             Section {
@@ -110,17 +122,23 @@ struct LoginView: View {
                 }
                 .disabled(model.isLoadingLogin)
 
+                #if DEBUG
                 Button {
                     model.enterDemo()
                 } label: {
                     Label("Explore with fictional demo data", systemImage: "sparkles")
                 }
+                #endif
             } footer: {
+                #if DEBUG
                 Text("The portal page is a fallback if the native sign-in does not work. Demo mode uses fictional data only and never contacts the portal.")
+                #else
+                Text("The portal page is a fallback if the native sign-in does not work. Portico never sees, fills, or submits your password on that page.")
+                #endif
             }
 
             Section {
-                Text("Campus is an unofficial student client. It is not affiliated with or endorsed by the Islamic University of Science and Technology. The official portal remains the source of truth.")
+                Text("Portico is an unofficial student client. It is not affiliated with or endorsed by the Islamic University of Science and Technology. The official portal remains the source of truth.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -134,6 +152,7 @@ struct LoginView: View {
         .onChange(of: model.loginChallengeGeneration) { _, _ in
             captcha = ""
             focusedField = nil
+            captchaFocused = false
         }
         .sheet(isPresented: $showWebSignIn) {
             WebSignInView()
@@ -169,13 +188,15 @@ struct LoginView: View {
     private func submit() {
         guard !model.isLoadingLogin else { return }
         focusedField = nil
+        captchaFocused = false
         Task {
-            _ = await model.signIn(
+            let success = await model.signIn(
                 registrationNumber: registration,
                 password: password,
                 captcha: captcha,
                 remember: remember
             )
+            loginAttemptFailed = !success
         }
     }
 }

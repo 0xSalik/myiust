@@ -14,7 +14,7 @@ struct HomeView: View {
                 ContentUnavailableView {
                     Label("Dashboard unavailable", systemImage: "wifi.exclamationmark")
                 } description: {
-                    Text(model.homeError ?? "Campus could not read the dashboard from the portal.")
+                    Text(model.homeError ?? "Portico could not read the dashboard from the portal.")
                 } actions: {
                     Button("Try again") {
                         Task { await model.refreshHome() }
@@ -88,7 +88,7 @@ struct HomeView: View {
             }
 
             Section {
-                Text("Campus is an unofficial client. Verify official notices, grades, and payments on the IUST portal.")
+                Text("Portico is an unofficial client. Verify official notices, grades, and payments on the IUST portal.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -113,11 +113,13 @@ struct HomeView: View {
                 Text("Semester \(model.profile?.semester ?? "") · \(model.profile?.programme ?? "")")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
+                #if DEBUG
                 if model.isDemo {
                     Label("Demo mode · fictional data", systemImage: "sparkles")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
+                #endif
             }
         }
     }

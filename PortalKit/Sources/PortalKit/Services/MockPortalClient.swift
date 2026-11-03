@@ -1,3 +1,4 @@
+#if DEBUG
 import Foundation
 
 /// A deterministic client used by demo mode, SwiftUI previews, and tests.
@@ -98,3 +99,5 @@ public final class MockPortalClient: PortalClient, Sendable {
     public func currentCookies() async -> [StoredCookie] { [] }
     public func adoptCookies(_ cookies: [StoredCookie]) async {}
 }
+
+#endif

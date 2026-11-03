@@ -27,7 +27,7 @@ struct ServicesView: View {
             }
 
             Section {
-                Text("Portal forms open the official page only after your confirmation. Campus never fills or submits a write form automatically. Destructive services show an extra warning.")
+                Text("Portal forms open the official page only after your confirmation. Portico never fills or submits a write form automatically. Destructive services show an extra warning.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -135,12 +135,12 @@ struct ServicesView: View {
 
     private func portalMessage(for item: ServiceItem) -> String {
         if item.title.localizedCaseInsensitiveContains("bus") {
-            return "This opens the official Cancel Bus page. It has no portal-side confirmation dialog. Campus will not click or submit anything, but the next action you take on the portal page is real. Continue only if you intend to cancel your bus service."
+            return "This opens the official Cancel Bus page. It has no portal-side confirmation dialog. Portico will not click or submit anything, but the next action you take on the portal page is real. Continue only if you intend to cancel your bus service."
         }
         if isDestructive(item) {
-            return "This page can change or cancel a service immediately. Campus will only open the official page; it never fills or submits the form for you. Check every choice before acting."
+            return "This page can change or cancel a service immediately. Portico will only open the official page; it never fills or submits the form for you. Check every choice before acting."
         }
-        return "This opens the official \(item.title) page. Campus does not fill or submit the form for you. Continue only if you intend to make a change on the portal."
+        return "This opens the official \(item.title) page. Portico does not fill or submit the form for you. Continue only if you intend to make a change on the portal."
     }
 
     private var sections: [(String, [ServiceItem])] {

@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main
-struct CampusApp: App {
+struct PorticoApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()

@@ -4,7 +4,7 @@ import WebKit
 import PortalKit
 
 /// A web view used only as a deliberate fallback: portal sign-in, or an
-/// official portal page that Campus does not model natively. The app never
+/// official portal page that Portico does not model natively. The app never
 /// injects JavaScript that fills or submits a form.
 struct PortalWebView: UIViewRepresentable {
     let url: URL
@@ -103,6 +103,21 @@ enum WebCookieBridge {
         for cookie in cookies where !cookie.isExpired() {
             guard let httpCookie = cookie.httpCookie else { continue }
             await set(httpCookie, in: store)
+        }
+    }
+
+    /// Removes the portal's browser state after sign-out or a test reset. The
+    /// fallback browser uses the persistent default data store, so deleting
+    /// only the app Keychain would leave a signed-in web session behind.
+    static func clearPortalData() async {
+        await withCheckedContinuation { continuation in
+            let store = WKWebsiteDataStore.default()
+            store.removeData(
+                ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(),
+                modifiedSince: .distantPast
+            ) {
+                continuation.resume()
+            }
         }
     }
 

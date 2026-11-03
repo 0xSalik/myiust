@@ -31,8 +31,16 @@ public struct LoginChallenge: Sendable {
     public var registrationFieldName: String
     public var passwordFieldName: String
     public var rememberFieldName: String?
+    /// Present when the portal embeds invisible Google reCAPTCHA v3. The
+    /// native form cannot generate this token; keep the browser fallback
+    /// visible and explain the limitation instead of blaming the image code.
+    public var recaptchaFieldName: String?
     public var submitName: String
     public var submitValue: String
+
+    public var hasBrowserVerification: Bool {
+        recaptchaFieldName != nil
+    }
 
     public init(
         pageState: PageState,
@@ -44,6 +52,7 @@ public struct LoginChallenge: Sendable {
         registrationFieldName: String,
         passwordFieldName: String,
         rememberFieldName: String?,
+        recaptchaFieldName: String? = nil,
         submitName: String,
         submitValue: String
     ) {
@@ -56,6 +65,7 @@ public struct LoginChallenge: Sendable {
         self.registrationFieldName = registrationFieldName
         self.passwordFieldName = passwordFieldName
         self.rememberFieldName = rememberFieldName
+        self.recaptchaFieldName = recaptchaFieldName
         self.submitName = submitName
         self.submitValue = submitValue
     }

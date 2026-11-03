@@ -66,21 +66,32 @@ public enum ResultsParser {
     public static func parseCourses(from table: Element) -> [CourseResult] {
         let courseRows = DOM.select(table, "tr.accordion-toggle")
         let componentTables = DOM.select(table, "div.accordian-body table")
+        let headers = courseColumns(in: table)
         var results: [CourseResult] = []
 
         for (index, row) in courseRows.enumerated() {
             let cells = DOM.cellTexts(row)
             guard cells.count >= 6 else { continue }
+            let columns = headers.adapting(toCellCount: cells.count)
+
+            func value(_ column: Int?, fallback: Int) -> String {
+                let index = column ?? fallback
+                return cells.indices.contains(index) ? cells[index] : ""
+            }
 
             let firstCell = DOM.directCells(row).first
             let idSpan = firstCell.flatMap { DOM.first($0, "span[id*=lblCrsid]") }
-            let courseId = DOM.text(idSpan)
+            let code = value(columns.code, fallback: 1)
+            let title = value(columns.title, fallback: 2)
+            let credits = DOM.number(value(columns.credits, fallback: 3)) ?? 0
+            let grade = value(columns.grade, fallback: 4)
+            let marks = DOM.number(value(columns.marks, fallback: 5)) ?? 0
 
-            let code = cells[1]
-            let title = cells[2]
-            let credits = DOM.number(cells[3]) ?? 0
-            let grade = cells[4]
-            let marks = DOM.number(cells[5]) ?? 0
+            // Current pages put Course Id in its own column; older markup
+            // embedded it in the S.No cell. Support both without shifting
+            // credits when the hidden column is absent.
+            let idFromColumn = value(columns.courseId, fallback: -1)
+            let courseId = DOM.text(idSpan).isEmpty ? idFromColumn : DOM.text(idSpan)
 
             var components: [GradeComponent] = []
             if componentTables.indices.contains(index) {
@@ -107,6 +118,91 @@ public enum ResultsParser {
             )
         }
         return results
+    }
+
+    private struct CourseColumns {
+        var headerCount: Int
+        var courseId: Int?
+        var code: Int?
+        var title: Int?
+        var credits: Int?
+        var grade: Int?
+        var marks: Int?
+
+        static func defaults(forCellCount count: Int) -> CourseColumns {
+            if count >= 7 {
+                return CourseColumns(
+                    headerCount: count,
+                    courseId: 1,
+                    code: 2,
+                    title: 3,
+                    credits: 4,
+                    grade: 5,
+                    marks: 6
+                )
+            }
+            return CourseColumns(
+                headerCount: count,
+                courseId: nil,
+                code: 1,
+                title: 2,
+                credits: 3,
+                grade: 4,
+                marks: 5
+            )
+        }
+
+        /// Some older pages omit the Course Id cell even though the header
+        /// still lists it. Shift the remaining columns so credits keep their
+        /// real value instead of silently becoming zero.
+        func adapting(toCellCount count: Int) -> CourseColumns {
+            guard headerCount == count + 1, let courseIdIndex = courseId else { return self }
+            var shifted = self
+            shifted.headerCount = count
+            shifted.courseId = nil
+            func adjust(_ index: Int?) -> Int? {
+                guard let index else { return nil }
+                return index > courseIdIndex ? index - 1 : index
+            }
+            shifted.code = adjust(code)
+            shifted.title = adjust(title)
+            shifted.credits = adjust(credits)
+            shifted.grade = adjust(grade)
+            shifted.marks = adjust(marks)
+            return shifted
+        }
+    }
+
+    private static func courseColumns(in table: Element) -> CourseColumns {
+        let rows = DOM.directRows(table)
+        let headerRow = rows.first { !DOM.select($0, "th").isEmpty }
+        let headers = headerRow.map { DOM.cellTexts($0).map(normalizedHeader) } ?? []
+        let sampleCellCount = DOM.select(table, "tr.accordion-toggle")
+            .first
+            .map { DOM.cellTexts($0).count } ?? 0
+        guard !headers.isEmpty else {
+            return CourseColumns.defaults(forCellCount: sampleCellCount)
+        }
+
+        func index(_ needle: String) -> Int? {
+            headers.firstIndex { $0.contains(needle) }
+        }
+
+        return CourseColumns(
+            headerCount: headers.count,
+            courseId: index("course id"),
+            code: index("course code"),
+            title: index("course name") ?? index("course title"),
+            credits: index("credit"),
+            grade: index("grade"),
+            marks: index("marks obtained")
+        )
+    }
+
+    private static func normalizedHeader(_ value: String) -> String {
+        DOM.normalized(value)
+            .lowercased()
+            .replacingOccurrences(of: ".", with: "")
     }
 
     private static func headerNames(in table: Element) -> [String] {

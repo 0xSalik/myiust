@@ -34,7 +34,7 @@ struct ResultsView: View {
         ContentUnavailableView {
             Label("Results are protected", systemImage: "lock.shield")
         } description: {
-            Text(model.resultsError ?? "The portal requires a human-solved image code before it will show results. Campus forwards the image untouched; nothing is solved automatically.")
+            Text(model.resultsError ?? "The portal requires a human-solved image code before it will show results. Portico forwards the image untouched; nothing is solved automatically.")
         } actions: {
             Button("Get results") {
                 Task { await model.beginResults() }
@@ -66,7 +66,7 @@ struct ResultsView: View {
                         Text("Not available")
                             .font(.title2.bold())
                     }
-                    Text("Calculated by Campus from course credits and grade points. The portal publishes SGPA only.")
+                    Text("Calculated by Portico from course credits and grade points. The portal publishes SGPA only.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                     Text("Updated \(results.lastUpdated, format: .dateTime.day().month(.abbreviated).year().hour().minute())")
@@ -106,7 +106,7 @@ struct ResultsView: View {
             }
 
             Section {
-                Text("Results are read-only in Campus. If a grade or declaration date differs from the official portal or university notice, the official record is authoritative.")
+                Text("Results are read-only in Portico. If a grade or declaration date differs from the official portal or university notice, the official record is authoritative.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -173,7 +173,7 @@ struct CourseResultDetail: View {
             } header: {
                 Text("Components")
             } footer: {
-                Text("Components are shown exactly as published by the portal. They are not recalculated or moderated by Campus.")
+                Text("Components are shown exactly as published by the portal. They are not recalculated or moderated by Portico.")
             }
 
             Section {

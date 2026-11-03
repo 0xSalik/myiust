@@ -1,7 +1,7 @@
 import XCTest
 
 @MainActor
-final class CampusUITests: XCTestCase {
+final class PorticoUITests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
     }
@@ -18,10 +18,11 @@ final class CampusUITests: XCTestCase {
         XCTAssertTrue(getResults.waitForExistence(timeout: 5))
         getResults.tap()
 
-        let codeField = app.textFields["Characters in the image"]
+        let codeField = app.textFields["captcha.code"]
         XCTAssertTrue(codeField.waitForExistence(timeout: 5))
         codeField.tap()
         codeField.typeText("DEMO")
+        app.buttons["Done"].tap()
 
         let continueButton = app.buttons["Continue"]
         XCTAssertTrue(continueButton.waitForExistence(timeout: 3))
@@ -140,7 +141,7 @@ final class CampusUITests: XCTestCase {
 
     func testPortalWebFallbackOpens() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["-campus.demoMode", "NO"]
+        app.launchArguments = ["-portico.demoMode", "NO", "-reset"]
         app.launch()
 
         let fallback = app.buttons["Use the portal sign-in page"]

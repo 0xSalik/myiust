@@ -15,21 +15,25 @@ struct CaptchaEntryView: View {
 
     @State private var code = ""
     @State private var isRefreshing = false
-    @FocusState private var codeFocused: Bool
+    @State private var codeFocused = false
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
+                    #if DEBUG
                     if isDemo {
                         demoPlaceholder
                     } else {
                         challengeImage
                     }
+                    #else
+                    challengeImage
+                    #endif
                 } header: {
                     Text("Portal code")
                 } footer: {
-                    Text("Campus forwards this image untouched. Type the characters exactly as you see them. The code is single-use and is never stored.")
+                    Text("Portico forwards this image untouched. Type the characters exactly as you see them. The code is single-use and is never stored.")
                 }
 
                 if let context = challenge.contextLabel {
@@ -40,15 +44,14 @@ struct CaptchaEntryView: View {
                 }
 
                 Section {
-                    TextField("Characters in the image", text: $code)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .textContentType(.oneTimeCode)
-                        .focused($codeFocused)
-                        .submitLabel(.go)
-                        .onSubmit(submit)
-                        .accessibilityLabel("Portal code")
-                        .accessibilityHint("Type the characters exactly as they appear in the image.")
+                    CaptchaCodeField(
+                        text: $code,
+                        isFocused: $codeFocused,
+                        onSubmit: submit
+                    )
+                    .frame(minHeight: 24)
+                } footer: {
+                    Text("The ASCII keypad below the field is always available. It avoids device keyboard languages, autocorrection, and simulator hardware-keyboard shortcuts.")
                 }
 
                 Section {

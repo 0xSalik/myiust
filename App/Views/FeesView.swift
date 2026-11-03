@@ -61,7 +61,7 @@ struct FeesView: View {
                             .font(.subheadline)
                             .foregroundStyle(.red)
                     }
-                    Text("Receipts shown as published by the portal. Campus does not pay, print, or submit fees.")
+                    Text("Receipts shown as published by the portal. Portico does not pay, print, or submit fees.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
@@ -203,7 +203,7 @@ struct ReceiptDetailView: View {
             }
 
             Section {
-                Text("This is a read-only view. Campus cannot print, download, or submit a payment form. Use the official portal for an official printed receipt.")
+                Text("This is a read-only view. Portico cannot print, download, or submit a payment form. Use the official portal for an official printed receipt.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }

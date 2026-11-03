@@ -10,6 +10,7 @@ public struct LoginPage: Sendable {
     public var registrationFieldName: String
     public var passwordFieldName: String
     public var rememberFieldName: String?
+    public var recaptchaFieldName: String?
     public var submitName: String
     public var submitValue: String
     public var validationMessages: [String]
@@ -23,6 +24,7 @@ public struct LoginPage: Sendable {
         registrationFieldName: String,
         passwordFieldName: String,
         rememberFieldName: String?,
+        recaptchaFieldName: String? = nil,
         submitName: String,
         submitValue: String,
         validationMessages: [String] = []
@@ -35,6 +37,7 @@ public struct LoginPage: Sendable {
         self.registrationFieldName = registrationFieldName
         self.passwordFieldName = passwordFieldName
         self.rememberFieldName = rememberFieldName
+        self.recaptchaFieldName = recaptchaFieldName
         self.submitName = submitName
         self.submitValue = submitValue
         self.validationMessages = validationMessages
@@ -76,6 +79,9 @@ public enum LoginParser {
         let captchaURL = captchaImage.flatMap {
             DOM.absoluteURL(DOM.attr($0, "src"), relativeTo: pageURL)
         }
+        let recaptcha = inputs.first { input in
+            DOM.attr(input, "name").lowercased() == "g-recaptcha-response"
+        }
 
         return LoginPage(
             pageState: state,
@@ -86,6 +92,7 @@ public enum LoginParser {
             registrationFieldName: DOM.attr(registration, "name"),
             passwordFieldName: DOM.attr(password, "name"),
             rememberFieldName: named(["RememberMe"]).map { DOM.attr($0, "name") },
+            recaptchaFieldName: recaptcha.map { DOM.attr($0, "name") },
             submitName: DOM.attr(submit, "name"),
             submitValue: DOM.attr(submit, "value").isEmpty ? "Log in" : DOM.attr(submit, "value"),
             validationMessages: validationMessages(in: document)

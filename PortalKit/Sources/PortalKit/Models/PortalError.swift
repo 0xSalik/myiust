@@ -8,6 +8,7 @@ public enum PortalError: Error, LocalizedError, Equatable, Sendable {
     case invalidCredentials
     case captchaRequired
     case captchaIncorrect
+    case browserVerificationRequired
     case accountLocked
     case portalUnavailable(String?)
     case parse(page: String, reason: String)
@@ -26,7 +27,9 @@ public enum PortalError: Error, LocalizedError, Equatable, Sendable {
         case .captchaRequired:
             return "Enter the code shown in the image."
         case .captchaIncorrect:
-            return "That code was not correct. Try the new one."
+            return "That code was not accepted. Try the new code, or use the portal sign-in page if it keeps failing."
+        case .browserVerificationRequired:
+            return "The portal requires an invisible Google reCAPTCHA browser check that Portico cannot complete. Use the portal sign-in page."
         case .accountLocked:
             return "This account is locked. Contact the university office."
         case .portalUnavailable(let detail):
@@ -50,6 +53,7 @@ public enum PortalError: Error, LocalizedError, Equatable, Sendable {
         case .invalidCredentials: return "invalid-credentials"
         case .captchaRequired: return "captcha-required"
         case .captchaIncorrect: return "captcha-incorrect"
+        case .browserVerificationRequired: return "browser-verification-required"
         case .accountLocked: return "account-locked"
         case .portalUnavailable: return "portal-unavailable"
         case .parse(let page, let reason): return "parse:\(page):\(reason)"

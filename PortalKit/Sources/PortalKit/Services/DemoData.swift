@@ -1,3 +1,4 @@
+#if DEBUG
 import Foundation
 
 /// Completely fictional data for the demo and previews. No real student,
@@ -256,3 +257,5 @@ public enum DemoData {
         )
     }
 }
+
+#endif

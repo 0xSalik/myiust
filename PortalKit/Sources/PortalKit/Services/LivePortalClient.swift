@@ -33,7 +33,7 @@ public final class LivePortalClient: PortalClient, Sendable {
         guard let captchaURL = page.captchaURL else {
             throw PortalError.parse(page: "login", reason: "captcha image")
         }
-        let image = try await fetchImage(captchaURL)
+        let image = try await fetchImage(captchaURL, referer: page.pageURL)
 
         return LoginChallenge(
             pageState: page.pageState,
@@ -45,6 +45,7 @@ public final class LivePortalClient: PortalClient, Sendable {
             registrationFieldName: page.registrationFieldName,
             passwordFieldName: page.passwordFieldName,
             rememberFieldName: page.rememberFieldName,
+            recaptchaFieldName: page.recaptchaFieldName,
             submitName: page.submitName,
             submitValue: page.submitValue
         )
@@ -56,11 +57,14 @@ public final class LivePortalClient: PortalClient, Sendable {
         captcha: String,
         challenge: LoginChallenge
     ) async throws {
-        let values = [
+        var values = [
             challenge.registrationFieldName: registrationNumber,
             challenge.passwordFieldName: password,
             challenge.captchaFieldName: captcha
         ]
+        if let recaptchaFieldName = challenge.recaptchaFieldName {
+            values[recaptchaFieldName] = challenge.pageState.hiddenFields[recaptchaFieldName] ?? ""
+        }
         let fields = PostBack.body(
             pageState: challenge.pageState,
             values: values,
@@ -70,6 +74,10 @@ public final class LivePortalClient: PortalClient, Sendable {
             PortalRequest.postForm(
                 challenge.formActionURL,
                 fields: fields,
+                headers: [
+                    "Origin": "https://\(PortalSession.portalHost)",
+                    "Referer": challenge.pageURL.absoluteString
+                ],
                 isLoginRequest: true
             )
         )
@@ -77,18 +85,12 @@ public final class LivePortalClient: PortalClient, Sendable {
         let stillOnLogin = response.finalURL.path.lowercased().contains("login")
             || response.text.lowercased().contains("maincontent_password")
         if stillOnLogin {
-            if response.statusCode >= 500 {
-                throw PortalError.portalUnavailable("The portal is busy. Try again in a moment.")
-            }
             let messages = LoginParser.validationMessages(in: response.text)
-            let joined = messages.joined(separator: " ").lowercased()
-            if joined.contains("lock") || joined.contains("disabled") {
-                throw PortalError.accountLocked
-            }
-            if joined.contains("code") || joined.contains("capcha") || joined.contains("captcha") {
-                throw PortalError.captchaIncorrect
-            }
-            throw PortalError.invalidCredentials
+            throw LoginFailure.classify(
+                messages: messages,
+                hasBrowserVerification: challenge.hasBrowserVerification,
+                statusCode: response.statusCode
+            )
         }
 
         if response.statusCode >= 500 {
@@ -434,8 +436,9 @@ public final class LivePortalClient: PortalClient, Sendable {
         var contentType: String
     }
 
-    private func fetchImage(_ url: URL) async throws -> CaptchaImage {
-        let response = try await session.request(PortalRequest.get(url))
+    private func fetchImage(_ url: URL, referer: URL? = nil) async throws -> CaptchaImage {
+        let headers = referer.map { ["Referer": $0.absoluteString] } ?? [:]
+        let response = try await session.request(PortalRequest.get(url, headers: headers))
         guard !response.data.isEmpty else {
             throw PortalError.parse(page: "captcha", reason: "empty image")
         }
@@ -450,7 +453,7 @@ public final class LivePortalClient: PortalClient, Sendable {
     }
 
     private func makeChallenge(form: CaptchaForm, purpose: CaptchaPurpose) async throws -> CaptchaChallenge {
-        let image = try await fetchImage(form.imageURL)
+        let image = try await fetchImage(form.imageURL, referer: form.pageURL)
         return CaptchaChallenge(
             purpose: purpose,
             pageState: form.pageState,

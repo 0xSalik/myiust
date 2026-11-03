@@ -83,7 +83,7 @@ public actor SessionVault {
     private let encoder = JSONEncoder()
     private let decoder = JSONDecoder()
 
-    public init(service: String = "com.example.campus.portal") {
+    public init(service: String = "com.salikkhan.portico.portal") {
         self.service = service
         encoder.dateEncodingStrategy = .iso8601
         decoder.dateDecodingStrategy = .iso8601

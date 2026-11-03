@@ -92,7 +92,7 @@ public enum ServiceCatalog {
         ServiceItem(title: "Examination", route: "/Services/Examination", group: "Student", kind: .webForm, systemImage: "graduationcap"),
 
         ServiceItem(title: "Change Password", route: "/Account/ManagePassword", group: "Account", kind: .webForm, systemImage: "key"),
-        ServiceItem(title: "Profile", route: "campus://profile", group: "Account", kind: .profile, systemImage: "person.crop.circle")
+        ServiceItem(title: "Profile", route: "portico://profile", group: "Account", kind: .profile, systemImage: "person.crop.circle")
     ]
 
     public static func grouped() -> [(group: String, items: [ServiceItem])] {

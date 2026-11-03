@@ -35,7 +35,7 @@ struct LaunchView: View {
                 .font(.system(size: 56))
                 .foregroundStyle(.tint)
                 .accessibilityHidden(true)
-            Text("Campus")
+            Text("Portico")
                 .font(.largeTitle.bold())
             ProgressView("Opening your portal session…")
                 .font(.callout)

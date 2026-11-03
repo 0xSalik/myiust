@@ -84,7 +84,7 @@ struct RegistrationDetailView: View {
             } header: {
                 Text("Courses")
             } footer: {
-                Text("Registration is read-only in Campus. If a course is missing or wrong, use the official portal or contact the university.")
+                Text("Registration is read-only in Portico. If a course is missing or wrong, use the official portal or contact the university.")
             }
         }
         .refreshable { await model.loadRegistration(force: true) }
