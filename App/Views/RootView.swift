@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct RootView: View {
-    @Environment(AppModel.self) private var model
+    @State private var model = AppModel()
 
     var body: some View {
         @Bindable var model = model
@@ -16,6 +16,7 @@ struct RootView: View {
                 MainView()
             }
         }
+        .environment(model)
         .task { await model.start() }
         .alert(item: $model.message) { message in
             Alert(

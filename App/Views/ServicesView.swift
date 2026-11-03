@@ -14,7 +14,7 @@ struct ServicesView: View {
 
     @State private var search = ""
     @State private var selectedWebService: ServiceItem?
-    @State private var pendingDestructiveService: ServiceItem?
+    @State private var pendingPortalService: ServiceItem?
 
     var body: some View {
         List {
@@ -49,24 +49,26 @@ struct ServicesView: View {
         .sheet(item: $selectedWebService) { item in
             PortalServiceSheet(item: item)
         }
-        .confirmationDialog(
-            pendingDestructiveService.map { "Open \($0.title)?" } ?? "Open portal page?",
+        .alert(
+            Text("Open \(pendingPortalService?.title ?? "portal page")?"),
             isPresented: Binding(
-                get: { pendingDestructiveService != nil },
-                set: { if !$0 { pendingDestructiveService = nil } }
+                get: { pendingPortalService != nil },
+                set: { if !$0 { pendingPortalService = nil } }
             ),
-            titleVisibility: .visible,
-            presenting: pendingDestructiveService
+            presenting: pendingPortalService
         ) { item in
-            Button("Open official portal page", role: .destructive) {
+            Button(
+                "Open official portal page",
+                role: isDestructive(item) ? .destructive : nil
+            ) {
                 selectedWebService = item
-                pendingDestructiveService = nil
+                pendingPortalService = nil
             }
             Button("Cancel", role: .cancel) {
-                pendingDestructiveService = nil
+                pendingPortalService = nil
             }
         } message: { item in
-            Text(warningMessage(for: item))
+            Text(portalMessage(for: item))
         }
     }
 
@@ -104,11 +106,7 @@ struct ServicesView: View {
             }
         } else {
             Button {
-                if isDestructive(item) {
-                    pendingDestructiveService = item
-                } else {
-                    selectedWebService = item
-                }
+                pendingPortalService = item
             } label: {
                 ServiceLabel(item: item, isDestructive: isDestructive(item), showsDisclosure: true)
             }
@@ -135,11 +133,14 @@ struct ServicesView: View {
         return text.contains("cancel")
     }
 
-    private func warningMessage(for item: ServiceItem) -> String {
+    private func portalMessage(for item: ServiceItem) -> String {
         if item.title.localizedCaseInsensitiveContains("bus") {
             return "This opens the official Cancel Bus page. It has no portal-side confirmation dialog. Campus will not click or submit anything, but the next action you take on the portal page is real. Continue only if you intend to cancel your bus service."
         }
-        return "This page can change or cancel a service immediately. Campus will only open the official page; it never fills or submits the form for you. Check every choice before acting."
+        if isDestructive(item) {
+            return "This page can change or cancel a service immediately. Campus will only open the official page; it never fills or submits the form for you. Check every choice before acting."
+        }
+        return "This opens the official \(item.title) page. Campus does not fill or submit the form for you. Continue only if you intend to make a change on the portal."
     }
 
     private var sections: [(String, [ServiceItem])] {

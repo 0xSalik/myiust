@@ -73,13 +73,10 @@ public enum FeesParser {
 
         let receiptValue = value(["receipt number"])
         let receiptNumber: String
-        let receiptType: String
         if let separator = receiptValue.range(of: " - ") {
             receiptNumber = String(receiptValue[..<separator.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines)
-            receiptType = String(receiptValue[separator.upperBound...]).trimmingCharacters(in: .whitespacesAndNewlines)
         } else {
             receiptNumber = receiptValue
-            receiptType = ""
         }
 
         guard !receiptNumber.isEmpty else {

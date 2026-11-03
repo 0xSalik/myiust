@@ -122,6 +122,11 @@ public actor PortalSession {
     public static let portalHost = "studentservice.iust.ac.in"
     public static let portalBaseURL = URL(string: "https://studentservice.iust.ac.in/")!
 
+    /// The IIS front end rejects unknown user agents before the application
+    /// sees the request. This desktop-class identifier is used by both the
+    /// native HTTP session and the fallback web view.
+    public static let userAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36"
+
     private var jar: CookieJar
     private let vault: SessionVault
     private let gate = RequestGate()
@@ -148,10 +153,7 @@ public actor PortalSession {
         configuration.httpAdditionalHeaders = [
             "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
             "Accept-Language": "en-IN,en;q=0.9",
-            // The IIS front end rejects unknown user agents before the
-            // application sees the request. This is the same desktop-class
-            // identifier used during portal discovery.
-            "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36"
+            "User-Agent": Self.userAgent
         ]
         self.urlSession = URLSession(configuration: configuration)
         self.jar = jar

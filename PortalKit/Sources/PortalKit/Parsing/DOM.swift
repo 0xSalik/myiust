@@ -31,7 +31,7 @@ enum DOM {
 
     static func ownText(_ element: Element?) -> String {
         guard let element else { return "" }
-        return ((try? element.ownText()) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return element.ownText().trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     static func attr(_ element: Element?, _ name: String) -> String {
@@ -45,12 +45,12 @@ enum DOM {
 
     static func directRows(_ table: Element) -> [Element] {
         var rows: [Element] = []
-        let children = (try? table.children().array()) ?? []
+        let children = table.children().array()
         for child in children {
             if tag(child) == "tr" {
                 rows.append(child)
             } else if tag(child) == "tbody" || tag(child) == "thead" || tag(child) == "tfoot" {
-                let nested = (try? child.children().array()) ?? []
+                let nested = child.children().array()
                 rows.append(contentsOf: nested.filter { tag($0) == "tr" })
             }
         }
@@ -61,7 +61,7 @@ enum DOM {
     }
 
     static func directCells(_ row: Element) -> [Element] {
-        let children = (try? row.children().array()) ?? []
+        let children = row.children().array()
         let cells = children.filter { tag($0) == "td" || tag($0) == "th" }
         return cells.isEmpty ? select(row, "td, th") : cells
     }

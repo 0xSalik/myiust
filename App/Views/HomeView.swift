@@ -71,7 +71,6 @@ struct HomeView: View {
                 } label: {
                     Label("Fees and receipts", systemImage: "indianrupeesign.circle")
                 }
-                .task { await model.loadFeesIfNeeded() }
                 Button {
                     model.selectedTab = .services
                 } label: {

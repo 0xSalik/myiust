@@ -6,6 +6,7 @@ struct ProfileView: View {
 
     @State private var showSignOut = false
     @State private var showDemoConfirm = false
+    @State private var showPasswordConfirm = false
     @State private var showPasswordPortal = false
 
     var body: some View {
@@ -32,11 +33,7 @@ struct ProfileView: View {
             await model.loadHome()
             await model.loadRegistrationIfNeeded()
         }
-        .confirmationDialog(
-            "Sign out of Campus?",
-            isPresented: $showSignOut,
-            titleVisibility: .visible
-        ) {
+        .alert(Text("Sign out of Campus?"), isPresented: $showSignOut) {
             Button("Sign out", role: .destructive) {
                 Task { await model.signOut() }
             }
@@ -44,17 +41,21 @@ struct ProfileView: View {
         } message: {
             Text("This clears the portal session and cached snapshots from this device. It does not change anything on the portal.")
         }
-        .confirmationDialog(
-            "Open demo mode?",
-            isPresented: $showDemoConfirm,
-            titleVisibility: .visible
-        ) {
+        .alert(Text("Open demo mode?"), isPresented: $showDemoConfirm) {
             Button("Open demo mode") {
                 model.enterDemo()
             }
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("Demo mode uses fictional data and never contacts the portal. Your live session stays available on this device, and you can leave demo mode at any time.")
+        }
+        .alert(Text("Open the official password page?"), isPresented: $showPasswordConfirm) {
+            Button("Open portal page", role: .destructive) {
+                showPasswordPortal = true
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Campus will open the official page but will not fill or submit the form. Your new password is entered only on the portal.")
         }
         .sheet(isPresented: $showPasswordPortal) {
             PortalServiceSheet(
@@ -161,8 +162,10 @@ struct ProfileView: View {
                     }
                 }
 
-                Button("Change password on the portal") {
-                    showPasswordPortal = true
+                if !model.isDemo {
+                    Button("Change password on the portal") {
+                        showPasswordConfirm = true
+                    }
                 }
             } header: {
                 Text("Campus")
@@ -170,12 +173,8 @@ struct ProfileView: View {
                 Text("Password changes are handled only on the official portal page. Campus never asks for a new password.")
             }
 
-            Section {
-                if model.isDemo {
-                    Button("Leave demo mode", role: .destructive) {
-                        Task { await model.leaveDemo() }
-                    }
-                } else {
+            if !model.isDemo {
+                Section {
                     Button("Sign out", role: .destructive) {
                         showSignOut = true
                     }
@@ -243,14 +242,16 @@ struct SettingsView: View {
                 Text("Safety")
             }
 
-            Section {
-                Button("Sign out", role: .destructive) {
-                    showSignOut = true
+            if !model.isDemo {
+                Section {
+                    Button("Sign out", role: .destructive) {
+                        showSignOut = true
+                    }
+                } header: {
+                    Text("Session")
+                } footer: {
+                    Text("Signing out clears the portal session and cached portal snapshots from this device.")
                 }
-            } header: {
-                Text("Session")
-            } footer: {
-                Text("Signing out clears the portal session and cached portal snapshots from this device.")
             }
 
             Section {
@@ -264,11 +265,7 @@ struct SettingsView: View {
         }
         .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.inline)
-        .confirmationDialog(
-            "Sign out of Campus?",
-            isPresented: $showSignOut,
-            titleVisibility: .visible
-        ) {
+        .alert(Text("Sign out of Campus?"), isPresented: $showSignOut) {
             Button("Sign out", role: .destructive) {
                 Task { await model.signOut() }
             }
@@ -276,11 +273,7 @@ struct SettingsView: View {
         } message: {
             Text("This clears the portal session and cached snapshots from this device. It does not change anything on the portal.")
         }
-        .confirmationDialog(
-            "Clear cached portal snapshots?",
-            isPresented: $showClearCache,
-            titleVisibility: .visible
-        ) {
+        .alert(Text("Clear cached portal snapshots?"), isPresented: $showClearCache) {
             Button("Clear cache", role: .destructive) {
                 model.clearCache()
             }
@@ -288,11 +281,7 @@ struct SettingsView: View {
         } message: {
             Text("This removes read-only portal data from this device. Your current portal session is not affected.")
         }
-        .confirmationDialog(
-            "Open demo mode?",
-            isPresented: $showDemoConfirm,
-            titleVisibility: .visible
-        ) {
+        .alert(Text("Open demo mode?"), isPresented: $showDemoConfirm) {
             Button("Open demo mode") {
                 model.enterDemo()
             }

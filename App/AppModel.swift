@@ -307,7 +307,6 @@ final class AppModel {
         // A fresh authentication starts a fresh cache so one student's cached
         // snapshot can never appear for another account on a shared device.
         cache?.clear()
-        loadCachedData()
 
         if remember, !registrationNumber.isEmpty {
             await SessionVault.shared.saveCredentials(
@@ -316,7 +315,7 @@ final class AppModel {
             rememberedRegistration = registrationNumber
             rememberedPassword = password
             hasRememberedCredentials = true
-        } else {
+        } else if !registrationNumber.isEmpty {
             await SessionVault.shared.deleteCredentials()
             rememberedPassword = ""
             hasRememberedCredentials = false

@@ -133,7 +133,7 @@ struct LoginView: View {
         }
         .onChange(of: model.loginChallengeGeneration) { _, _ in
             captcha = ""
-            focusedField = model.isDemo ? nil : .captcha
+            focusedField = nil
         }
         .sheet(isPresented: $showWebSignIn) {
             WebSignInView()

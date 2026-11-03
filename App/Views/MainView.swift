@@ -51,13 +51,9 @@ struct MainView: View {
 
         return NavigationSplitView {
             List(selection: selection) {
-                Section {
-                    ForEach(AppTab.allCases) { tab in
-                        Label(tab.title, systemImage: tab.systemImage)
-                            .tag(tab)
-                    }
-                } header: {
-                    Text("Campus")
+                ForEach(AppTab.allCases) { tab in
+                    Label(tab.title, systemImage: tab.systemImage)
+                        .tag(tab)
                 }
             }
             .navigationTitle("Campus")

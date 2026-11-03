@@ -41,6 +41,20 @@ targets:
         ENABLE_USER_SCRIPT_SANDBOXING: YES
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
 
+  CampusUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: UITests
+    dependencies:
+      - target: Campus
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.campus.uitests
+        TEST_TARGET_NAME: Campus
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_VERSION: "6.0"
+
 schemes:
   Campus:
     build:
@@ -48,5 +62,9 @@ schemes:
         Campus: all
     run:
       config: Debug
+    test:
+      config: Debug
+      targets:
+        - CampusUITests
     archive:
       config: Release

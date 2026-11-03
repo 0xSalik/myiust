@@ -72,15 +72,16 @@ struct AwardsView: View {
                 }
             }
 
-            Section {
-                Button {
-                    showPortal = true
-                } label: {
-                    Label("Open the official Awards page", systemImage: "safari")
+            if !model.isDemo {
+                Section {
+                    Button {
+                        showPortal = true
+                    } label: {
+                        Label("Open the official Awards page", systemImage: "safari")
+                    }
+                } footer: {
+                    Text("Use the official page if the native flow does not work. Campus never submits the page for you.")
                 }
-                .disabled(model.isDemo)
-            } footer: {
-                Text("Use the official page if the native flow does not work. Campus never submits the page for you.")
             }
         }
     }
@@ -173,15 +174,16 @@ struct CoursesForExamView: View {
                 }
             }
 
-            Section {
-                Button {
-                    showPortal = true
-                } label: {
-                    Label("Open the official Courses for Exam page", systemImage: "safari")
+            if !model.isDemo {
+                Section {
+                    Button {
+                        showPortal = true
+                    } label: {
+                        Label("Open the official Courses for Exam page", systemImage: "safari")
+                    }
+                } footer: {
+                    Text("Use the official page if the native flow does not work. Campus never submits the page for you.")
                 }
-                .disabled(model.isDemo)
-            } footer: {
-                Text("Use the official page if the native flow does not work. Campus never submits the page for you.")
             }
         }
     }

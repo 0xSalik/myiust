@@ -45,9 +45,9 @@ public struct PageState: Sendable, Equatable {
                 case "submit", "button", "reset", "file", "image":
                     continue
                 case "checkbox":
-                    if try input.hasAttr("checked") { values[name] = value.isEmpty ? "on" : value }
+                    if input.hasAttr("checked") { values[name] = value.isEmpty ? "on" : value }
                 case "radio":
-                    if try input.hasAttr("checked") { values[name] = value }
+                    if input.hasAttr("checked") { values[name] = value }
                 default:
                     values[name] = value
                 }
