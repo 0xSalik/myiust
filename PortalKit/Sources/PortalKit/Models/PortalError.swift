@@ -1,0 +1,61 @@
+import Foundation
+
+/// Every failure the portal layer can surface to the UI.
+/// Messages are deliberately non-personal so they are safe to log.
+public enum PortalError: Error, LocalizedError, Equatable, Sendable {
+    case sessionExpired
+    case notAuthenticated
+    case invalidCredentials
+    case captchaRequired
+    case captchaIncorrect
+    case accountLocked
+    case portalUnavailable(String?)
+    case parse(page: String, reason: String)
+    case network(String)
+    case http(Int)
+    case unsupported(String)
+
+    public var errorDescription: String? {
+        switch self {
+        case .sessionExpired:
+            return "Your session ended. Sign in to refresh."
+        case .notAuthenticated:
+            return "Sign in to continue."
+        case .invalidCredentials:
+            return "Incorrect registration number or password."
+        case .captchaRequired:
+            return "Enter the code shown in the image."
+        case .captchaIncorrect:
+            return "That code was not correct. Try the new one."
+        case .accountLocked:
+            return "This account is locked. Contact the university office."
+        case .portalUnavailable(let detail):
+            return detail ?? "The portal is unavailable right now."
+        case .parse(let page, _):
+            return "Could not read the \(page) page. The portal may have changed."
+        case .network:
+            return "Could not reach the portal. Check your connection."
+        case .http(let code):
+            return "The portal returned an error (\(code))."
+        case .unsupported(let feature):
+            return "\(feature) is not available in the app yet."
+        }
+    }
+
+    /// Safe to show in diagnostics; never includes response bodies or personal data.
+    public var diagnosticCode: String {
+        switch self {
+        case .sessionExpired: return "session-expired"
+        case .notAuthenticated: return "not-authenticated"
+        case .invalidCredentials: return "invalid-credentials"
+        case .captchaRequired: return "captcha-required"
+        case .captchaIncorrect: return "captcha-incorrect"
+        case .accountLocked: return "account-locked"
+        case .portalUnavailable: return "portal-unavailable"
+        case .parse(let page, let reason): return "parse:\(page):\(reason)"
+        case .network: return "network"
+        case .http(let code): return "http:\(code)"
+        case .unsupported(let feature): return "unsupported:\(feature)"
+        }
+    }
+}

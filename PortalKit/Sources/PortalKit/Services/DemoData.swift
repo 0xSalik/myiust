@@ -1,0 +1,258 @@
+import Foundation
+
+/// Completely fictional data for the demo and previews. No real student,
+/// receipt, course registration, or portal response is reproduced here.
+public enum DemoData {
+    public static let student = StudentProfile(
+        name: "Sample Student",
+        parentage: "Sample Parent",
+        registrationNumber: "SAMPLE-REG-0002",
+        rollNumber: "SAMPLE-ROLL-02",
+        programme: "B.Tech. (CSE)",
+        batch: "2024",
+        semester: "5",
+        email: "aarav.sharma@example.edu",
+        phone: "+91 90000 00000",
+        dateOfBirth: "12 Aug 2005",
+        address: "SAMPLE ADDRESS",
+        abcID: "1234 5678 9012"
+    )
+
+    public static let courses: [Course] = [
+        Course(id: "demo-arabic", name: "Arabic Communication Skills"),
+        Course(id: "demo-os", name: "Operating System"),
+        Course(id: "demo-cn", name: "Computer Networks"),
+        Course(id: "demo-python", name: "Python Programming"),
+        Course(id: "demo-mp", name: "Microprocessors, Peripherals and Interfacing"),
+        Course(id: "demo-prob", name: "Probability and Statistics"),
+        Course(id: "demo-oslab", name: "Operating System Lab"),
+        Course(id: "demo-cnlab", name: "Computer Networks Lab"),
+        Course(id: "demo-pylab", name: "Python Programming Lab"),
+        Course(id: "demo-mplab", name: "Microprocessors, Peripherals and Interfacing Lab")
+    ]
+
+    public static let attendance: AttendanceOverview = {
+        let rows: [(String, Int, Int, [Int])] = [
+            ("Arabic Communication Skills", 14, 20, [0, 2, 3, 5, 2, 2]),
+            ("Operating System", 18, 21, [0, 3, 4, 5, 4, 2]),
+            ("Computer Networks", 15, 21, [0, 3, 3, 4, 3, 2]),
+            ("Python Programming", 20, 22, [0, 4, 4, 5, 5, 2]),
+            ("Microprocessors, Peripherals and Interfacing", 12, 18, [0, 2, 3, 3, 2, 2]),
+            ("Probability and Statistics", 19, 21, [0, 3, 4, 5, 5, 2]),
+            ("Operating System Lab", 9, 10, [0, 2, 2, 2, 2, 1]),
+            ("Computer Networks Lab", 8, 10, [0, 2, 2, 2, 1, 1]),
+            ("Python Programming Lab", 10, 10, [0, 2, 2, 2, 2, 2]),
+            ("Microprocessors, Peripherals and Interfacing Lab", 7, 10, [0, 1, 2, 2, 1, 1])
+        ]
+        let months = ["AUG", "SEP", "OCT", "NOV", "DEC", "JAN"]
+        let snapshots = zip(courses, rows).map { course, row in
+            AttendanceSnapshot(
+                courseId: course.id,
+                courseName: course.name,
+                session: "AUTUMN-2026",
+                months: zip(months, row.3).map { AttendanceMonth(month: $0, attended: $1) },
+                attended: row.1,
+                held: row.2,
+                percentage: Double(row.1) / Double(row.2) * 100,
+                status: Double(row.1) / Double(row.2) * 100 >= 75 ? "Clear" : "Shortage",
+                requiredPercentage: 75
+            )
+        }
+        return AttendanceOverview(courses: snapshots, requiredPercentage: 75)
+    }()
+
+    public static let registration: RegistrationSnapshot = {
+        let registered = [
+            ("SAMPLE-CSE-310", "Operating System", 3.0, "Regular"),
+            ("SAMPLE-CSE-311", "Computer Networks", 3.0, "Regular"),
+            ("SAMPLE-CSE-312", "Python Programming", 3.0, "Regular"),
+            ("SAMPLE-CSE-313", "Microprocessors, Peripherals and Interfacing", 3.0, "Regular"),
+            ("SAMPLE-CSE-314", "Probability and Statistics", 3.0, "Regular"),
+            ("SAMPLE-CSE-315", "Operating System Lab", 1.0, "Regular"),
+            ("SAMPLE-CSE-316", "Computer Networks Lab", 1.0, "Regular"),
+            ("SAMPLE-CSE-317", "Python Programming Lab", 1.0, "Regular"),
+            ("SAMPLE-CSE-318", "Microprocessors, Peripherals and Interfacing Lab", 1.0, "Regular"),
+            ("SAMPLE-ARB-022", "Arabic Communication Skills", 2.0, "Regular")
+        ].map { RegisteredCourse(code: $0.0, title: $0.1, semester: "5", credits: $0.2, kind: $0.3) }
+        return RegistrationSnapshot(
+            session: "AUTUMN-2026",
+            registrationNumber: student.registrationNumber,
+            name: student.name,
+            parentage: student.parentage,
+            programme: student.programme,
+            batch: student.batch,
+            rollNumber: student.rollNumber,
+            courses: registered
+        )
+    }()
+
+    public static let results: ResultsSnapshot = {
+        let semester1 = SemesterResult(
+            number: 1,
+            programme: "B.Tech. (CSE)",
+            batch: "2024",
+            session: "AUTUMN-2024",
+            notification: "136 of 2025",
+            declarationDate: "20-03-2025",
+            sgpa: 8.56,
+            percentageText: "n/a",
+            courses: [
+                fakeCourse("SAMPLE-MTH-101", "Calculus for Engineers", 4, "O", 98, [("Mid Term", 30), ("End Term", 48), ("Assignment", 20)]),
+                fakeCourse("SAMPLE-PHY-102", "Engineering Physics", 4, "C", 87, [("Practical", 22), ("Mid Term", 22), ("End Term", 25), ("Assignment", 18)]),
+                fakeCourse("SAMPLE-CHM-103", "Engineering Chemistry", 4, "B", 99, [("Practical", 21), ("Mid Term", 24), ("End Term", 38), ("Assignment", 16)]),
+                fakeCourse("SAMPLE-CIV-104", "Introduction to Environmental Science", 0, "A", 82, [("Mid Term", 30), ("End Term", 34), ("Assignment", 18)]),
+                fakeCourse("SAMPLE-MEC-105", "Engineering Visualization", 3, "A", 87, [("Mid Term", 24), ("End Term", 43), ("Assignment", 20)])
+            ]
+        )
+        let semester2 = SemesterResult(
+            number: 2,
+            programme: "B.Tech. (CSE)",
+            batch: "2024",
+            session: "SPRING-2025",
+            notification: "214 of 2025",
+            declarationDate: "08-07-2025",
+            sgpa: 8.84,
+            percentageText: "n/a",
+            courses: [
+                fakeCourse("SAMPLE-CSE-201", "Data Structures", 4, "A+", 91, [("Mid Term", 28), ("End Term", 45), ("Assignment", 18)]),
+                fakeCourse("SAMPLE-CSE-202", "Discrete Mathematics", 3, "A", 86, [("Mid Term", 25), ("End Term", 42), ("Assignment", 19)]),
+                fakeCourse("SAMPLE-CSE-203", "Digital Logic Design", 4, "A", 88, [("Mid Term", 27), ("End Term", 43), ("Assignment", 18)]),
+                fakeCourse("SAMPLE-CSE-204L", "Data Structures Lab", 1, "O", 95, [("Practical", 48), ("Viva", 47)]),
+                fakeCourse("SAMPLE-HUM-205", "Communication Skills", 2, "A+", 92, [("Mid Term", 28), ("End Term", 45), ("Assignment", 19)])
+            ]
+        )
+        let semester3 = SemesterResult(
+            number: 3,
+            programme: "B.Tech. (CSE)",
+            batch: "2024",
+            session: "AUTUMN-2025",
+            notification: "57 of 2026",
+            declarationDate: "19-02-2026",
+            sgpa: 8.21,
+            percentageText: "n/a",
+            courses: [
+                fakeCourse("CSE301-C", "Database Systems", 4, "A", 84, [("Mid Term", 26), ("End Term", 40), ("Assignment", 18)]),
+                fakeCourse("CSE302-C", "Computer Organization", 4, "B+", 79, [("Mid Term", 24), ("End Term", 38), ("Assignment", 17)]),
+                fakeCourse("CSE303-C", "Theory of Computation", 3, "A", 85, [("Mid Term", 25), ("End Term", 42), ("Assignment", 18)]),
+                fakeCourse("CSE304-L", "Database Systems Lab", 1, "A+", 93, [("Practical", 47), ("Viva", 46)]),
+                fakeCourse("CSE305-L", "Computer Organization Lab", 1, "A", 88, [("Practical", 45), ("Viva", 43)])
+            ]
+        )
+        let semester4 = SemesterResult(
+            number: 4,
+            programme: "B.Tech. (CSE)",
+            batch: "2024",
+            session: "SPRING-2026",
+            notification: "128 of 2026",
+            declarationDate: "07-07-2026",
+            sgpa: 8.63,
+            percentageText: "n/a",
+            courses: [
+                fakeCourse("CSE401-C", "Design and Analysis of Algorithms", 4, "A+", 90, [("Mid Term", 28), ("End Term", 44), ("Assignment", 18)]),
+                fakeCourse("CSE402-C", "Software Engineering", 3, "A", 86, [("Mid Term", 26), ("End Term", 41), ("Assignment", 19)]),
+                fakeCourse("CSE403-C", "Web Technologies", 3, "A+", 94, [("Mid Term", 29), ("End Term", 46), ("Assignment", 19)]),
+                fakeCourse("CSE404-L", "Algorithms Lab", 1, "O", 97, [("Practical", 49), ("Viva", 48)]),
+                fakeCourse("CSE405-L", "Web Technologies Lab", 1, "A+", 92, [("Practical", 46), ("Viva", 46)])
+            ]
+        )
+        return ResultsSnapshot(semesters: [semester1, semester2, semester3, semester4])
+    }()
+
+    public static let fees = FeeStatement(
+        balanceText: "No Dues Pending",
+        isClear: true,
+        receipts: [
+            FeeReceipt(receiptNumber: "SAMPLE-RCPT-001", type: "FEE", amount: 31_000, amountText: "100", date: "14-08-2026", status: "Paid", printFieldName: "demo-print-1"),
+            FeeReceipt(receiptNumber: "SAMPLE-RCPT-002", type: "TRP", amount: 10_800, amountText: "200", date: "01-08-2026", status: "Paid", printFieldName: "demo-print-2"),
+            FeeReceipt(receiptNumber: "SAMPLE-RCPT-003", type: "EXM", amount: 750, amountText: "750", date: "09-06-2026", status: "Paid", printFieldName: "demo-print-3"),
+            FeeReceipt(receiptNumber: "SAMPLE-RCPT-004", type: "FEE", amount: 31_000, amountText: "100", date: "04-03-2026", status: "Paid", printFieldName: "demo-print-4")
+        ]
+    )
+
+    public static let receiptDetail = ReceiptDetail(
+        receiptNumber: "SAMPLE-RCPT-001",
+        registrationNumber: student.registrationNumber,
+        name: student.name,
+        parentage: student.parentage,
+        batch: student.batch,
+        programme: student.programme,
+        contact: student.phone ?? "",
+        dated: "14-08-2026",
+        depositedAmount: "100",
+        depositedDate: "15-08-2026",
+        transactionNumber: "SAMPLE-TXN-0001",
+        bankReferenceNumber: "SAMPLE-TXN-0001",
+        paymentMode: "ONLINE",
+        paymentStatus: "Paid",
+        accountNumber: "SAMPLE-ACCOUNT-0001"
+    )
+
+    public static let captchaHint = "DEMO"
+
+    public static let loginURL = URL(string: "https://studentservice.iust.ac.in/Account/Login")!
+
+    /// A tiny valid PNG. The demo UI replaces this with a labelled placeholder,
+    /// so no attempt is made to present a fake captcha as a real one.
+    public static let placeholderImageData = Data(base64Encoded:
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Z1i8AAAAASUVORK5CYII="
+    ) ?? Data()
+
+    public static func loginChallenge() -> LoginChallenge {
+        LoginChallenge(
+            pageState: PageState(pageURL: loginURL),
+            pageURL: loginURL,
+            formActionURL: loginURL,
+            captchaImageData: placeholderImageData,
+            captchaImageContentType: "image/png",
+            captchaFieldName: "demo-capcha",
+            registrationFieldName: "demo-registration",
+            passwordFieldName: "demo-password",
+            rememberFieldName: nil,
+            submitName: "demo-submit",
+            submitValue: "Log in"
+        )
+    }
+
+    public static func captchaChallenge(purpose: CaptchaPurpose) -> CaptchaChallenge {
+        CaptchaChallenge(
+            purpose: purpose,
+            pageState: PageState(pageURL: loginURL),
+            pageURL: loginURL,
+            formActionURL: loginURL,
+            imageData: placeholderImageData,
+            imageContentType: "image/png",
+            fieldName: "demo-capcha",
+            submitName: "demo-submit",
+            submitValue: "Get Details",
+            contextLabel: purpose.title
+        )
+    }
+
+    public static let genericTables = [
+        PortalTable(
+            id: "demo-awards",
+            caption: "Internal Awards",
+            headers: ["Semester", "Award", "Session", "Status"],
+            rows: [["5", "Merit Certificate", "AUTUMN-2026", "Published"]]
+        )
+    ]
+
+    private static func fakeCourse(
+        _ code: String,
+        _ title: String,
+        _ credits: Double,
+        _ grade: String,
+        _ marks: Double,
+        _ components: [(String, Double)]
+    ) -> CourseResult {
+        CourseResult(
+            courseId: code,
+            courseCode: code,
+            title: title,
+            credits: credits,
+            grade: grade,
+            marks: marks,
+            components: components.map { GradeComponent(name: $0.0, marks: $0.1) }
+        )
+    }
+}

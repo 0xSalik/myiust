@@ -1,0 +1,17 @@
+# macOS
+.DS_Store
+
+# Swift Package Manager
+.build/
+.swiftpm/
+PortalKit/.build/
+
+# XcodeGen output and local Xcode state
+Campus.xcodeproj/
+DerivedData/
+*.xcresult
+*.xcuserstate
+xcuserdata/
+
+# Local scratch files
+*.log
