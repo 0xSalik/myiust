@@ -36,6 +36,41 @@ The project uses the Gradle wrapper (9.8.2), AGP 9.3.3 with built-in Kotlin,
 and the Compose BOM pinned in `app/build.gradle.kts`. The application id,
 `com.salikkhan.portico`, matches the iOS bundle identifier.
 
+## Install the signed beta
+
+A signed, installable beta APK is published with the
+[`beta-0.0.2-android` release](https://github.com/0xSalik/portico/releases/tag/beta-0.0.2-android)
+and is also attached to the [1.0.0 release](https://github.com/0xSalik/portico/releases/tag/v1.0.0).
+If the repository is private, sign in to GitHub with an account that has access before
+downloading.
+
+1. Download `Portico-0.0.2-beta-android.apk` from the release assets.
+2. Uninstall any older Portico build first. This beta uses a new signing key, so Android
+   rejects an in-place update with a different signature.
+3. Open the APK. Allow the browser or file manager to install unknown apps if prompted.
+4. Tap **Install**. If Play Protect warns about an app from outside the Play Store, choose
+   **Install anyway** only after verifying the download and its SHA-256.
+5. Open Portico. The first cold launch may take a few seconds.
+
+Android 8.0 (API 26) or newer is required.
+
+```sh
+# Developer install; use the downloaded filename.
+adb install Portico-0.0.2-beta-android.apk
+
+# If the signature differs from an older install, remove the old build first.
+# This deletes its app data.
+adb uninstall com.salikkhan.portico
+adb install Portico-0.0.2-beta-android.apk
+```
+
+Release asset verification:
+
+- APK SHA-256: `c6ed2bd7e0952645b288b5c5bc461ecca7f1e3f895d81fef6ae3f75ea59fbd9b`
+- Signing certificate SHA-256: `9cf092e6689d260126170f6b57d60f8f06add36101b5eef69f9f75cff0f7cf9e`
+- Package: `com.salikkhan.portico`
+- Version: 0.0.2 (versionCode 2)
+
 ## What is native
 
 - Login page parsing, captcha image display, and a self-contained ASCII keypad
@@ -88,6 +123,7 @@ Validated on **2026-11-04** with Android Studio's JBR 25 on the
 | Compose UI tests | `:app:connectedDebugAndroidTest` — 4 tests, 0 failures |
 | Lint | `:app:lintDebug` — 0 errors, 5 warnings (4 dependency-update notices, 1 adaptive-icon folder notice) |
 | Runtime | Debug APK installs and launches; live login captcha renders; WebView fallback renders the official login page |
+| Signed beta APK | `apksigner verify` passes; downloaded release asset installs and launches on API 37 (versionCode 2, versionName 0.0.2) |
 | Release fixture scan | No `Preview Student`, `PREVIEW-`, `preview-screens`, `PorticoUiTest`, or `PreviewFixtures` strings in the release APK |
 
 The unit tests use sanitized HTML fixtures copied from `synthetic test HTML/` and
@@ -115,9 +151,23 @@ cd android
 # app/build/outputs/apk/release/app-release-unsigned.apk
 ```
 
-The release APK is unsigned and is not a Play Store package. Android has no
-demo mode; the release build contains no preview state, test harness, or test
-screens. Build outputs are ignored by git.
+Gradle's `assembleRelease` output is unsigned. The published beta APK is signed with a
+dedicated release key outside this repository; the key and its password are never
+committed. To sign a local build, use the same key so future updates keep the same
+signing identity:
+
+```sh
+apksigner sign \
+  --ks /path/to/portico-release.jks \
+  --ks-key-alias portico \
+  --out Portico-0.0.2-beta-android.apk \
+  app/build/outputs/apk/release/app-release-unsigned.apk
+apksigner verify --print-certs Portico-0.0.2-beta-android.apk
+```
+
+The beta APK is not a Play Store package and does not auto-update. Android has no demo
+mode; the release build contains no preview state, test harness, or test screens. Build
+outputs are ignored by git.
 
 Live native sign-in still requires a human to enter a fresh portal captcha. The
 emulator has no real account data. reCAPTCHA enforcement, live Awards / Courses

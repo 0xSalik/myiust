@@ -113,6 +113,24 @@ The Android client lives in [`android/`](android/README.md). It requires JDK 17 
 and Android SDK platform 37 with build-tools 36; `minSdk` is 26. This checkout was built
 and tested on an API 37 emulator.
 
+### Install the Android beta
+
+A signed, installable beta APK is available from the
+[`beta-0.0.2-android` prerelease](https://github.com/0xSalik/portico/releases/tag/beta-0.0.2-android)
+and is also attached to the [1.0.0 release](https://github.com/0xSalik/portico/releases/tag/v1.0.0).
+
+1. Download `Portico-0.0.2-beta-android.apk` from the release assets.
+2. If an older Portico build is already installed, uninstall it first. The beta uses a
+   new signing key, so Android will reject an in-place update.
+3. Allow installs from the browser or file manager if Android asks, open the APK, and tap
+   **Install**. If Play Protect warns about an app from outside the Play Store, choose
+   **Install anyway** only after verifying the download came from this repository.
+4. Verify the SHA-256 and signing certificate against the values on the release page.
+
+If the repository is private, sign in to GitHub with an account that has access before
+downloading. Android 8.0 (API 26) or newer is required. For `adb` instructions, the
+checksum, and architecture/privacy notes, see [`android/README.md`](android/README.md).
+
 ```sh
 cd android
 ./gradlew testDebugUnitTest lintDebug assembleDebug
@@ -127,10 +145,11 @@ cd android
 ./gradlew connectedDebugAndroidTest
 ```
 
-`assembleRelease` produces an unsigned APK under `app/build/outputs/apk/release/`. It is
-not Play Store-signed. Android has no demo mode, and the release APK contains no preview
-or test fixtures. See [`android/README.md`](android/README.md) for architecture, privacy,
-and verification details.
+`assembleRelease` produces an unsigned APK under `app/build/outputs/apk/release/`. The
+published beta APK is signed with a dedicated release key for sideloading; it is not Play
+Store-signed. Android has no demo mode, and the release APK contains no preview or test
+fixtures. See [`android/README.md`](android/README.md) for architecture, privacy, and
+verification details.
 
 ## iOS make targets
 
@@ -315,8 +334,9 @@ See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the fuller version and
 - **Android native sign-in and live captcha modules are unverified.** The Android app has
   the same reCAPTCHA and human-captcha constraints as iOS. Live native login, Awards, and
   Courses for Exam still need a fresh human-entered portal code.
-- The Android release artifact is an **unsigned APK**; it is not Play Store-signed or
-  distributed as a store build. Build it locally with `./gradlew assembleRelease`.
+- The Gradle Android release output is **unsigned**. The GitHub beta APK is signed with a
+  dedicated release key for sideloading, but it is not Play Store-signed or distributed as
+  a store build. The signing key is kept outside the repository.
 - Android has no demo mode. Compose UI tests use fictional `androidTest` fixtures only; the
   release APK contains no preview data, test harness, or test screens.
 

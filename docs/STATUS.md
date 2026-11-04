@@ -46,6 +46,9 @@ latest commits.
 - The Android release APK was scanned for preview/test markers. It contains no
   `Preview Student`, `PREVIEW-`, `preview-screens`, `PorticoUiTest`, or `PreviewFixtures`
   strings.
+- The unsigned release APK was signed with a dedicated release key, verified with
+  `apksigner`, downloaded back from the GitHub release asset, and installed and launched
+  on the API 37 emulator as version 0.0.2 (versionCode 2).
 
 ### Automated tests
 
@@ -135,8 +138,9 @@ session. No write action was submitted. Verified:
 8. **Android native sign-in and captcha-gated modules are unverified.** Android has the same
    reCAPTCHA and human-captcha constraints as iOS. A live account test is still required for
    native login, Awards, and Courses for Exam.
-9. **The Android Release APK is unsigned.** It is a local build artifact, not a Play Store
-   package. There is no Android distribution channel yet.
+9. **Gradle's Android release output is unsigned.** The published GitHub beta APK is signed
+   with a dedicated release key for sideloading, but it is not Play Store-signed or
+   distributed as a store build. The signing key is kept outside the repository.
 10. **Android UI tests do not represent live portal state.** They intentionally use fictional
     `androidTest` data; signed-in live modules have not been exercised on Android.
 
