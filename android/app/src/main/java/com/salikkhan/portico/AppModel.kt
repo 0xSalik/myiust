@@ -1,0 +1,729 @@
+package com.salikkhan.portico
+
+import android.app.Application
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.AndroidViewModel
+import com.salikkhan.portico.data.AppCache
+import com.salikkhan.portico.data.AttendanceOverview
+import com.salikkhan.portico.data.AttendanceSnapshot
+import com.salikkhan.portico.data.CaptchaChallenge
+import com.salikkhan.portico.data.CaptchaPurpose
+import com.salikkhan.portico.data.CaptchaSubmission
+import com.salikkhan.portico.data.CookieJar
+import com.salikkhan.portico.data.DashboardSnapshot
+import com.salikkhan.portico.data.FeeReceipt
+import com.salikkhan.portico.data.FeeStatement
+import com.salikkhan.portico.data.LivePortalClient
+import com.salikkhan.portico.data.LoginChallenge
+import com.salikkhan.portico.data.PortalError
+import com.salikkhan.portico.data.PortalSession
+import com.salikkhan.portico.data.ReceiptDetail
+import com.salikkhan.portico.data.RegistrationSnapshot
+import com.salikkhan.portico.data.ResultsSnapshot
+import com.salikkhan.portico.data.SessionVault
+import com.salikkhan.portico.data.StoredCookie
+import com.salikkhan.portico.data.StoredCredentials
+import com.salikkhan.portico.data.WebCookieBridge
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.util.Locale
+
+enum class AppPhase { Starting, SignedOut, SignedIn }
+
+enum class AppTab(val title: String) {
+    Home("Home"),
+    Attendance("Attendance"),
+    Results("Results"),
+    Services("Services"),
+    Profile("Profile"),
+}
+
+sealed interface CaptchaModule {
+    val title: String
+
+    data object Results : CaptchaModule {
+        override val title: String = "Results"
+    }
+
+    data class Awards(val semester: String) : CaptchaModule {
+        override val title: String = "Awards"
+    }
+
+    data class CoursesForExam(val session: String) : CaptchaModule {
+        override val title: String = "Courses for Exam"
+    }
+}
+
+data class AppMessage(
+    val title: String,
+    val message: String,
+    val isError: Boolean,
+)
+
+class AppModel(application: Application) : AndroidViewModel(application) {
+    private val vault = SessionVault(application)
+    private val cache = AppCache(application)
+    private val webCookies = WebCookieBridge(application)
+
+    private var client: LivePortalClient = LivePortalClient(PortalSession(vault = vault))
+    private var didStart = false
+    private var didLoadRememberedCredentials = false
+
+    var phase by mutableStateOf(AppPhase.Starting)
+        internal set
+    var selectedTab by mutableStateOf(AppTab.Home)
+
+    var profile by mutableStateOf<com.salikkhan.portico.data.StudentProfile?>(null)
+        internal set
+    var dashboard by mutableStateOf<DashboardSnapshot?>(null)
+        internal set
+    var attendance by mutableStateOf<AttendanceOverview?>(null)
+        internal set
+    var results by mutableStateOf<ResultsSnapshot?>(null)
+        internal set
+    var fees by mutableStateOf<FeeStatement?>(null)
+        internal set
+    var registration by mutableStateOf<RegistrationSnapshot?>(null)
+        internal set
+
+    var sessionName by mutableStateOf<String?>(null)
+        internal set
+    var availableSessions by mutableStateOf<List<String>>(emptyList())
+        internal set
+
+    var loginChallenge by mutableStateOf<LoginChallenge?>(null)
+        private set
+    var loginChallengeGeneration by mutableIntStateOf(0)
+        private set
+    var loginError by mutableStateOf<String?>(null)
+        private set
+    var rememberedRegistration by mutableStateOf("")
+        private set
+    var rememberedPassword by mutableStateOf("")
+        private set
+    var hasRememberedCredentials by mutableStateOf(false)
+        private set
+
+    var captchaModule by mutableStateOf<CaptchaModule?>(null)
+        private set
+    var captchaChallenge by mutableStateOf<CaptchaChallenge?>(null)
+        private set
+    var captchaTables by mutableStateOf<CaptchaSubmission?>(null)
+        internal set
+    var captchaTablesModule by mutableStateOf<CaptchaModule?>(null)
+        internal set
+    var captchaError by mutableStateOf<String?>(null)
+        private set
+    var captchaSheetPresented by mutableStateOf(false)
+        private set
+    var isLoadingChallenge by mutableStateOf(false)
+        private set
+    var isSubmittingCaptcha by mutableStateOf(false)
+        private set
+
+    var message by mutableStateOf<AppMessage?>(null)
+        private set
+
+    var isLoadingDashboard by mutableStateOf(false)
+        private set
+    var isLoadingAttendance by mutableStateOf(false)
+        private set
+    var isLoadingFees by mutableStateOf(false)
+        private set
+    var isLoadingRegistration by mutableStateOf(false)
+        private set
+    var isLoadingLogin by mutableStateOf(false)
+        private set
+
+    var homeError by mutableStateOf<String?>(null)
+        private set
+    var attendanceError by mutableStateOf<String?>(null)
+        private set
+    var feesError by mutableStateOf<String?>(null)
+        private set
+    var registrationError by mutableStateOf<String?>(null)
+        private set
+    var resultsError by mutableStateOf<String?>(null)
+        private set
+    var receiptError by mutableStateOf<String?>(null)
+        private set
+
+    val portalLoginURL: String get() = client.loginURL
+    val liveActionsAllowed: Boolean get() = true
+    val isDemo: Boolean get() = false
+
+    // MARK: - Lifecycle
+
+    suspend fun start() {
+        if (didStart) return
+        didStart = true
+        phase = AppPhase.Starting
+
+        // Do not reuse an unencrypted WebView cookie store across launches.
+        webCookies.clearTransientCookies()
+
+        val credentials = withContext(Dispatchers.IO) { vault.loadCredentials() }
+        credentials?.let {
+            rememberedRegistration = it.registrationNumber
+            rememberedPassword = it.password
+            hasRememberedCredentials = true
+        }
+        didLoadRememberedCredentials = true
+
+        client.session.loadPersistedCookies()
+        if (client.session.currentJar().isEmpty) {
+            phase = AppPhase.SignedOut
+            return
+        }
+
+        isLoadingDashboard = true
+        try {
+            if (!client.restoreSession()) {
+                phase = AppPhase.SignedOut
+                return
+            }
+            phase = AppPhase.SignedIn
+            loadCachedData()
+            try {
+                val snapshot = client.dashboard()
+                apply(snapshot)
+                homeError = null
+            } catch (error: Throwable) {
+                if (consumeSessionExpiry(error)) return
+                homeError = readable(error)
+            }
+        } catch (error: Throwable) {
+            phase = AppPhase.SignedOut
+            if (!consumeSessionExpiry(error)) loginError = readable(error)
+        } finally {
+            isLoadingDashboard = false
+        }
+    }
+
+    suspend fun prepareLogin() {
+        if (phase != AppPhase.SignedOut && phase != AppPhase.Starting) return
+        if (!didLoadRememberedCredentials) {
+            val credentials = withContext(Dispatchers.IO) { vault.loadCredentials() }
+            if (credentials != null) {
+                rememberedRegistration = credentials.registrationNumber
+                rememberedPassword = credentials.password
+                hasRememberedCredentials = true
+            }
+            didLoadRememberedCredentials = true
+        }
+        if (loginChallenge == null) refreshLoginChallenge()
+    }
+
+    // MARK: - Sign in
+
+    suspend fun refreshLoginChallenge() {
+        isLoadingChallenge = true
+        try {
+            loginChallenge = client.loginChallenge()
+            loginChallengeGeneration++
+        } catch (error: Throwable) {
+            if (!consumeSessionExpiry(error)) {
+                loginError = "Could not load the portal sign-in page. ${readable(error)}"
+            }
+            loginChallenge = null
+        } finally {
+            isLoadingChallenge = false
+        }
+    }
+
+    suspend fun signIn(
+        registrationNumber: String,
+        password: String,
+        captcha: String,
+        remember: Boolean,
+    ): Boolean {
+        val challenge = loginChallenge
+        if (challenge == null) {
+            loginError = "Get a fresh portal code and try again."
+            return false
+        }
+        val registration = registrationNumber.trim()
+        if (registration.isEmpty()) {
+            loginError = "Enter your registration number."
+            return false
+        }
+        if (password.isEmpty()) {
+            loginError = "Enter your password."
+            return false
+        }
+        val code = captcha.trim()
+        if (code.isEmpty()) {
+            loginError = "Enter the characters shown in the portal image."
+            return false
+        }
+
+        isLoadingLogin = true
+        loginError = null
+        try {
+            client.signIn(registration, password, code, challenge)
+            finishSignIn(remember, registration, password)
+            return true
+        } catch (error: Throwable) {
+            if (consumeSessionExpiry(error)) return false
+            loginError = readable(error)
+            // Captchas are single-use. Never reuse a failed challenge.
+            refreshLoginChallenge()
+            return false
+        } finally {
+            isLoadingLogin = false
+        }
+    }
+
+    suspend fun signInWithWebCookies(cookies: List<StoredCookie>): Boolean {
+        if (cookies.isEmpty()) {
+            loginError = "The portal did not return a session. Try again."
+            return false
+        }
+        isLoadingLogin = true
+        loginError = null
+        try {
+            client.adoptCookies(cookies)
+            if (!client.restoreSession()) {
+                loginError = "The browser session could not be used by Portico. Try again, or use the portal page for this module."
+                return false
+            }
+            finishSignIn(false, "", "")
+            return true
+        } catch (error: Throwable) {
+            if (!consumeSessionExpiry(error)) loginError = readable(error)
+            return false
+        } finally {
+            isLoadingLogin = false
+        }
+    }
+
+    private suspend fun finishSignIn(remember: Boolean, registrationNumber: String, password: String) {
+        phase = AppPhase.SignedIn
+        selectedTab = AppTab.Home
+        loginChallenge = null
+        loginError = null
+        captchaError = null
+        cache.clear()
+
+        if (remember && registrationNumber.isNotEmpty()) {
+            withContext(Dispatchers.IO) {
+                vault.saveCredentials(StoredCredentials(registrationNumber, password))
+            }
+            rememberedRegistration = registrationNumber
+            rememberedPassword = password
+            hasRememberedCredentials = true
+        } else if (registrationNumber.isNotEmpty()) {
+            withContext(Dispatchers.IO) { vault.deleteCredentials() }
+            rememberedPassword = ""
+            hasRememberedCredentials = false
+        }
+
+        try {
+            apply(client.dashboard())
+            homeError = null
+        } catch (error: Throwable) {
+            if (consumeSessionExpiry(error)) return
+            homeError = readable(error)
+        }
+    }
+
+    suspend fun signOut() {
+        phase = AppPhase.Starting
+        client.signOut()
+        webCookies.clear()
+        withContext(Dispatchers.IO) {
+            vault.deleteAll()
+            cache.clear()
+        }
+        clearSessionData()
+        hasRememberedCredentials = false
+        rememberedRegistration = ""
+        rememberedPassword = ""
+        loginChallenge = null
+        loginError = null
+        client = LivePortalClient(PortalSession(vault = vault))
+        selectedTab = AppTab.Home
+        didStart = true
+        phase = AppPhase.SignedOut
+    }
+
+    // MARK: - Dashboard
+
+    suspend fun loadHome() {
+        if (phase != AppPhase.SignedIn) return
+        if (dashboard != null && profile != null) return
+        loadDashboard(force = false)
+    }
+
+    suspend fun refreshHome() {
+        if (phase != AppPhase.SignedIn) return
+        loadDashboard(force = true)
+    }
+
+    private suspend fun loadDashboard(force: Boolean) {
+        if (isLoadingDashboard) return
+        if (!force && dashboard != null && profile != null) return
+        isLoadingDashboard = true
+        try {
+            apply(client.dashboard())
+            homeError = null
+        } catch (error: Throwable) {
+            if (!consumeSessionExpiry(error)) homeError = readable(error)
+        } finally {
+            isLoadingDashboard = false
+        }
+    }
+
+    private fun apply(snapshot: DashboardSnapshot) {
+        dashboard = snapshot
+        profile = snapshot.profile
+        cache.save(CACHE_PROFILE, snapshot.profile)
+    }
+
+    // MARK: - Attendance
+
+    suspend fun loadAttendanceIfNeeded() {
+        if (phase != AppPhase.SignedIn) return
+        if (attendance == null) {
+            loadAttendance()
+        } else if (availableSessions.isEmpty()) {
+            loadAvailableSessions()
+        }
+    }
+
+    suspend fun loadAvailableSessions() {
+        if (phase != AppPhase.SignedIn || availableSessions.isNotEmpty()) return
+        try {
+            val sessions = client.attendanceSessions()
+            availableSessions = sessions
+            if (sessionName == null) sessionName = sessions.firstOrNull()
+        } catch (_: Throwable) {
+            // A session list is a convenience; failure must not hide attendance.
+        }
+    }
+
+    suspend fun loadAttendance(session: String? = null, force: Boolean = false) {
+        if (phase != AppPhase.SignedIn || isLoadingAttendance) return
+        if (!force && session == null && attendance != null) {
+            loadAvailableSessions()
+            return
+        }
+        isLoadingAttendance = true
+        attendanceError = null
+        try {
+            if (availableSessions.isEmpty()) {
+                availableSessions = runCatching { client.attendanceSessions() }.getOrDefault(emptyList())
+            }
+            val target = session ?: sessionName ?: availableSessions.firstOrNull()
+            val snapshot = client.attendance(target)
+            attendance = snapshot
+            sessionName = target ?: snapshot.courses.firstOrNull()?.session
+            if (availableSessions.isEmpty()) {
+                sessionName?.let { availableSessions = listOf(it) }
+            }
+            cache.save(CACHE_ATTENDANCE, snapshot)
+        } catch (error: Throwable) {
+            if (!consumeSessionExpiry(error)) attendanceError = readable(error)
+        } finally {
+            isLoadingAttendance = false
+        }
+    }
+
+    // MARK: - Results and captcha modules
+
+    suspend fun beginResults() = beginCaptcha(CaptchaModule.Results)
+
+    suspend fun beginAwards(semester: String) = beginCaptcha(CaptchaModule.Awards(semester))
+
+    suspend fun beginCoursesForExam(session: String) = beginCaptcha(CaptchaModule.CoursesForExam(session))
+
+    private suspend fun beginCaptcha(module: CaptchaModule) {
+        if (phase != AppPhase.SignedIn) return
+        captchaModule = module
+        captchaTables = null
+        captchaTablesModule = null
+        captchaError = null
+        captchaChallenge = null
+        resultsError = null
+        captchaSheetPresented = true
+        isLoadingChallenge = true
+        try {
+            captchaChallenge = challengeFor(module)
+        } catch (error: Throwable) {
+            captchaSheetPresented = false
+            if (consumeSessionExpiry(error)) return
+            val detail = readable(error)
+            if (module is CaptchaModule.Results) {
+                resultsError = detail
+            } else {
+                message = AppMessage("${module.title} unavailable", detail, isError = true)
+            }
+        } finally {
+            isLoadingChallenge = false
+        }
+    }
+
+    suspend fun submitCaptcha(code: String) {
+        val module = captchaModule ?: return
+        val challenge = captchaChallenge ?: return
+        if (code.trim().isEmpty()) {
+            captchaError = "Enter the characters shown in the image."
+            return
+        }
+        isSubmittingCaptcha = true
+        captchaError = null
+        try {
+            when (module) {
+                is CaptchaModule.Results -> {
+                    val snapshot = client.results(code.trim(), challenge)
+                    results = snapshot
+                    cache.save(CACHE_RESULTS, snapshot)
+                    resultsError = null
+                }
+                is CaptchaModule.Awards -> {
+                    captchaTables = client.awards(code.trim(), challenge)
+                    captchaTablesModule = module
+                }
+                is CaptchaModule.CoursesForExam -> {
+                    captchaTables = client.coursesForExam(code.trim(), challenge)
+                    captchaTablesModule = module
+                }
+            }
+            captchaChallenge = null
+            captchaError = null
+            captchaSheetPresented = false
+            captchaModule = null
+        } catch (error: Throwable) {
+            if (consumeSessionExpiry(error)) {
+                captchaSheetPresented = false
+                return
+            }
+            if (error is PortalError.CaptchaIncorrect) {
+                captchaError = "That code was not correct. A fresh code was loaded; try the new one."
+                refreshCaptcha()
+            } else {
+                captchaError = readable(error)
+            }
+        } finally {
+            isSubmittingCaptcha = false
+        }
+    }
+
+    suspend fun refreshCaptcha() {
+        val module = captchaModule ?: return
+        isLoadingChallenge = true
+        try {
+            captchaChallenge = challengeFor(module)
+        } catch (error: Throwable) {
+            if (consumeSessionExpiry(error)) {
+                captchaSheetPresented = false
+                return
+            }
+            captchaError = "Could not load a fresh code. ${readable(error)}"
+        } finally {
+            isLoadingChallenge = false
+        }
+    }
+
+    fun cancelCaptcha() {
+        captchaSheetPresented = false
+        captchaChallenge = null
+        captchaError = null
+        captchaModule = null
+    }
+
+    fun clearCaptchaTables() {
+        captchaTables = null
+        captchaTablesModule = null
+    }
+
+    private suspend fun challengeFor(module: CaptchaModule): CaptchaChallenge = when (module) {
+        is CaptchaModule.Results -> client.resultsChallenge()
+        is CaptchaModule.Awards -> client.awardsChallenge(module.semester)
+        is CaptchaModule.CoursesForExam -> client.coursesForExamChallenge(module.session)
+    }
+
+    // MARK: - Fees and registration
+
+    suspend fun loadFeesIfNeeded() {
+        if (phase != AppPhase.SignedIn || fees != null) return
+        loadFees(force = false)
+    }
+
+    suspend fun loadFees(force: Boolean) {
+        if (phase != AppPhase.SignedIn || isLoadingFees) return
+        if (!force && fees != null) return
+        isLoadingFees = true
+        feesError = null
+        try {
+            val statement = client.feeStatement()
+            fees = statement
+            cache.save(CACHE_FEES, statement)
+        } catch (error: Throwable) {
+            if (!consumeSessionExpiry(error)) feesError = readable(error)
+        } finally {
+            isLoadingFees = false
+        }
+    }
+
+    suspend fun receiptDetail(receipt: FeeReceipt): ReceiptDetail? {
+        if (phase != AppPhase.SignedIn) return null
+        receiptError = null
+        return try {
+            client.receiptDetail(receipt)
+        } catch (error: Throwable) {
+            if (!consumeSessionExpiry(error)) receiptError = readable(error)
+            null
+        }
+    }
+
+    suspend fun loadRegistrationIfNeeded() {
+        if (phase != AppPhase.SignedIn || registration != null) return
+        loadRegistration(force = false)
+    }
+
+    suspend fun loadRegistration(force: Boolean) {
+        if (phase != AppPhase.SignedIn || isLoadingRegistration) return
+        if (!force && registration != null) return
+        isLoadingRegistration = true
+        registrationError = null
+        try {
+            val snapshot = client.registrationDetails(sessionName)
+            registration = snapshot
+            cache.save(CACHE_REGISTRATION, snapshot)
+            if (availableSessions.isEmpty()) availableSessions = listOf(snapshot.session)
+        } catch (error: Throwable) {
+            if (!consumeSessionExpiry(error)) registrationError = readable(error)
+        } finally {
+            isLoadingRegistration = false
+        }
+    }
+
+    // MARK: - Web bridge
+
+    suspend fun portalCookies(): List<StoredCookie> = client.currentCookies()
+
+    suspend fun adoptWebCookies(cookies: List<StoredCookie>) {
+        if (cookies.isEmpty()) return
+        client.adoptCookies(cookies)
+        if (phase == AppPhase.SignedOut) {
+            signInWithWebCookies(cookies)
+        }
+    }
+
+    fun currentWebCookies(): List<StoredCookie> = webCookies.exportFromWebView()
+
+    fun installWebCookies(cookies: List<StoredCookie>) = webCookies.install(cookies)
+
+    // MARK: - Cache
+
+    private fun loadCachedData() {
+        if (profile == null) {
+            profile = cache.load(CACHE_PROFILE, com.salikkhan.portico.data.StudentProfile::class.java)
+        }
+        if (attendance == null) {
+            attendance = cache.load(CACHE_ATTENDANCE, AttendanceOverview::class.java)
+            attendance?.courses?.firstOrNull()?.let { if (sessionName == null) sessionName = it.session }
+        }
+        if (results == null) {
+            results = cache.load(CACHE_RESULTS, ResultsSnapshot::class.java)
+        }
+        if (fees == null) {
+            fees = cache.load(CACHE_FEES, FeeStatement::class.java)
+        }
+        if (registration == null) {
+            registration = cache.load(CACHE_REGISTRATION, RegistrationSnapshot::class.java)
+        }
+    }
+
+    fun clearCache() {
+        cache.clear()
+        message = AppMessage(
+            "Cache cleared",
+            "Cached attendance, results, fees, and profile snapshots were removed from this device. Your portal session is unchanged.",
+            isError = false,
+        )
+    }
+
+    // MARK: - Helpers
+
+    val firstName: String
+        get() {
+            val name = profile?.name?.trim().orEmpty()
+            return name.split(" ").firstOrNull { it.isNotEmpty() } ?: "there"
+        }
+
+    val appVersion: String
+        get() = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
+
+    val requiredAttendance: Double get() = attendance?.requiredPercentage ?: 75.0
+
+    val overallAttendanceText: String
+        get() = attendance?.let { String.format(Locale.US, "%.0f%%", it.overallPercentage) } ?: "Not loaded"
+
+    val cgpaText: String
+        get() = results?.calculatedCGPA?.let { String.format(Locale.US, "%.2f", it) } ?: "Not loaded"
+
+    val duesText: String
+        get() = dashboard?.balanceText?.takeIf { it.isNotEmpty() } ?: "Not loaded"
+
+    fun dismissMessage() {
+        message = null
+    }
+
+    private fun readable(error: Throwable): String =
+        (error as? PortalError)?.message ?: "The portal request failed. Try again."
+
+    private fun consumeSessionExpiry(error: Throwable): Boolean {
+        val portalError = error as? PortalError ?: return false
+        if (portalError !is PortalError.SessionExpired && portalError !is PortalError.NotAuthenticated) {
+            return false
+        }
+        if (phase == AppPhase.SignedIn) {
+            phase = AppPhase.SignedOut
+            clearSessionData()
+            message = AppMessage(
+                "Session ended",
+                "Your portal session expired. Sign in again when you are ready. Nothing was submitted.",
+                isError = false,
+            )
+        }
+        return true
+    }
+
+    private fun clearSessionData() {
+        profile = null
+        dashboard = null
+        attendance = null
+        results = null
+        fees = null
+        registration = null
+        sessionName = null
+        availableSessions = emptyList()
+        homeError = null
+        attendanceError = null
+        feesError = null
+        registrationError = null
+        resultsError = null
+        receiptError = null
+        captchaModule = null
+        captchaChallenge = null
+        captchaTables = null
+        captchaTablesModule = null
+        captchaError = null
+        captchaSheetPresented = false
+        loginChallenge = null
+        selectedTab = AppTab.Home
+    }
+
+    private companion object {
+        const val CACHE_PROFILE = "profile"
+        const val CACHE_ATTENDANCE = "attendance"
+        const val CACHE_RESULTS = "results"
+        const val CACHE_FEES = "fees"
+        const val CACHE_REGISTRATION = "registration"
+    }
+}

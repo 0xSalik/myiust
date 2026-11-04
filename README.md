@@ -1,14 +1,15 @@
 # Portico
 
-**Portico** is a native SwiftUI iPhone and iPad client for the IUST student portal at
-`https://studentservice.iust.ac.in/`. It is an independent, unofficial client. It is not
-affiliated with, endorsed by, or operated by the Islamic University of Science and
-Technology. The official portal remains the source of truth for every record, fee,
-notice, and submission.
+**Portico** is a native client for the IUST student portal at
+`https://studentservice.iust.ac.in/`. The iPhone and iPad app is built with SwiftUI; the
+Android app in [`android/`](android/README.md) is built with Kotlin and Jetpack Compose.
+Both are independent, unofficial clients. They are not affiliated with, endorsed by, or
+operated by the Islamic University of Science and Technology. The official portal remains
+the source of truth for every record, fee, notice, and submission.
 
-The app uses the portal only as a backend. Native screens cover the read-only parts of
-the portal; a `WKWebView` fallback opens the real portal page for sign-in and for forms
-that Portico does not model natively.
+The apps use the portal only as a backend. Native screens cover the read-only parts of the
+portal; a `WKWebView` or Android `WebView` fallback opens the real portal page for sign-in
+and for forms that Portico does not model natively.
 
 ## Highlights
 
@@ -16,6 +17,8 @@ that Portico does not model natively.
   concurrency, SwiftData, Keychain, and one small dependency (`SwiftSoup`).
 - **iPhone and iPad.** Five tabs on iPhone; an adaptive sidebar on iPad and support for
   multiple windows, each with its own app model.
+- **Android too.** A Kotlin/Jetpack Compose client in `android/` ports the same portal
+  boundary, read-only screens, captcha rules, and write-form confirmations.
 - **Real portal data.** Native sign-in challenge, monthly attendance, results, fees,
   receipts, registration details, and service discovery.
 - **Captcha stays human.** Portico displays the portal image untouched. It never reads,
@@ -26,9 +29,10 @@ that Portico does not model natively.
 - **Read-only cache.** Profile, attendance, results, fees, and registration snapshots are
   cached in SwiftData for quick relaunches. Passwords, cookies, captcha images, and raw
   HTML are never written to that cache.
-- **Demo mode in Debug only.** Fictional data for exploring the interface without touching
-  the portal. Demo code and demo entry points are compiled out of the Release IPA; the
-  shipped app can only use a real portal session.
+- **Demo mode in Debug only (iOS).** Fictional data for exploring the interface without
+  touching the portal. Demo code and demo entry points are compiled out of the Release IPA;
+  the shipped app can only use a real portal session. Android has no demo mode; its Compose
+  UI tests use fictional fixtures in `androidTest` only, never in the app APK.
 - **Accessibility-minded.** System fonts and semantic colors, Dynamic Type, dark mode,
   VoiceOver labels/hints, and native controls throughout.
 - **Safety rails for forms.** Every write-form link opens only after a native confirmation
@@ -36,6 +40,9 @@ that Portico does not model natively.
   in the web view.
 
 ## Screens
+
+Both clients cover the same areas. The table describes the iOS app; Android mirrors it with
+Material 3 components.
 
 | Area | What it does |
 |---|---|
@@ -49,7 +56,7 @@ that Portico does not model natively.
 | Profile | Student details, contact links, settings, Debug-only demo mode, and sign-out |
 | Settings | Privacy, cache, safety notes, captcha policy, and version |
 
-## Requirements
+## iOS requirements
 
 - macOS with Xcode 16 or later. This checkout was last validated with **Xcode 27.2**.
 - Swift 6 toolchain (bundled with current Xcode).
@@ -58,7 +65,7 @@ that Portico does not model natively.
 - A simulator runtime (validated on iPhone 17 Pro / iOS 26.5 and iPad Pro 11-inch M5).
 - Network access to the official portal for live sign-in and the web fallback.
 
-## Quick start
+## iOS quick start
 
 ```sh
 git clone https://github.com/0xSalik/portico.git
@@ -100,7 +107,32 @@ The command builds `Release` for `generic/platform=iOS` with code signing disabl
 packages `Payload/Portico.app` without committing the binary. The IPA is deliberately
 unsigned; signing happens on your Mac/PC with your Apple ID through the installation tool.
 
-## Make targets
+## Android
+
+The Android client lives in [`android/`](android/README.md). It requires JDK 17 or newer
+and Android SDK platform 37 with build-tools 36; `minSdk` is 26. This checkout was built
+and tested on an API 37 emulator.
+
+```sh
+cd android
+./gradlew testDebugUnitTest lintDebug assembleDebug
+adb install -r -t app/build/outputs/apk/debug/app-debug.apk
+adb shell am start -n com.salikkhan.portico/.MainActivity
+```
+
+Compose UI tests use fictional data from `androidTest` only, never from the app APK:
+
+```sh
+cd android
+./gradlew connectedDebugAndroidTest
+```
+
+`assembleRelease` produces an unsigned APK under `app/build/outputs/apk/release/`. It is
+not Play Store-signed. Android has no demo mode, and the release APK contains no preview
+or test fixtures. See [`android/README.md`](android/README.md) for architecture, privacy,
+and verification details.
+
+## iOS make targets
 
 | Command | Purpose |
 |---|---|
@@ -125,7 +157,11 @@ make test SIMULATOR="iPhone 17 Pro" SIMULATOR_OS="26.5"
 `make test-portalkit` for an offline check. Test results and current limitations are in
 [`docs/STATUS.md`](docs/STATUS.md).
 
-## Signing in
+## iOS signing and storage
+
+The following details describe the iOS client. Android implements the same portal flows with
+Android Keystore, private preferences, and a WebView cookie bridge; see
+[`android/README.md`](android/README.md).
 
 ### Native sign-in
 
@@ -178,7 +214,8 @@ services:
 - Destructive services (routes containing “cancel”) use a destructive button and an extra
   warning. **The app never clicks or submits “Cancel Bus”.** That portal page has no
   portal-side confirmation dialog, so opening it is treated as especially sensitive.
-- No JavaScript is injected to fill or submit forms. `PortalWebView` only imports cookies.
+- No JavaScript is injected to fill or submit forms. The iOS and Android fallback browsers
+  only import cookies.
 - Captchas are always typed by a human. Do not automate, OCR, share, or replay them.
 - The portal is the source of truth. If a reading in Portico looks wrong, verify it on the
   portal before acting.
@@ -195,6 +232,10 @@ App/                         SwiftUI app
   Views/                     Login, tabs/sidebar, dashboard, modules, captcha, web fallback
   Support/                   WKWebView bridge, SwiftData cache, safe collection helpers
   Assets.xcassets/           Accent color and app icon
+android/                     Kotlin/Jetpack Compose app
+  app/src/main/              Native screens, parsers, session, encrypted storage, WebView
+  app/src/test/              Parser and session unit tests
+  app/src/androidTest/       Compose UI tests with fictional fixtures (not packaged)
 PortalKit/                   Local Swift package
   Sources/PortalKit/
     Models/                  Codable/Sendable domain models
@@ -229,7 +270,9 @@ error state. Views read it through the SwiftUI environment and call async method
 
 The fallback browser is never the primary interface. It is a deliberate escape hatch for
 sign-in and unmodelled forms, and it shares cookies with the native session only through
-the Keychain-backed bridge.
+the Keychain-backed bridge. The Android client mirrors this design with `AppModel`,
+`LivePortalClient`, `PortalSession`, the same parser boundaries, an Android Keystore vault,
+and a WebView cookie bridge.
 
 See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the fuller version and
 [`docs/portal-map.md`](docs/portal-map.md) for endpoints and selectors.
@@ -269,9 +312,17 @@ See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the fuller version and
   `project.yml` if it conflicts with another app on your account.
 - The Release IPA contains no demo mode: demo UI, demo data, and the `-demo` launch path
   are compiled out. Use a Debug build if you want the offline demo.
+- **Android native sign-in and live captcha modules are unverified.** The Android app has
+  the same reCAPTCHA and human-captcha constraints as iOS. Live native login, Awards, and
+  Courses for Exam still need a fresh human-entered portal code.
+- The Android release artifact is an **unsigned APK**; it is not Play Store-signed or
+  distributed as a store build. Build it locally with `./gradlew assembleRelease`.
+- Android has no demo mode. Compose UI tests use fictional `androidTest` fixtures only; the
+  release APK contains no preview data, test harness, or test screens.
 
 ## Documentation
 
+- [`android/README.md`](android/README.md) — Android architecture, build, privacy, and tests
 - [`docs/STATUS.md`](docs/STATUS.md) — validation evidence, live probe results, blockers
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — layers, flows, security, concurrency
 - [`docs/portal-map.md`](docs/portal-map.md) — observed routes, selectors, and behaviors
