@@ -52,7 +52,7 @@ enum PortalLabels {
 
         var cleaned: [String] = []
         for (index, word) in words.enumerated() {
-            var candidate = word
+            let candidate = word
             if index == 0, prefixes.contains(candidate.lowercased()) {
                 continue
             }
@@ -207,7 +207,7 @@ public enum PortalPageParser {
                 continue
             }
             // Values inside a grid are rendered by the table itself.
-            if (try? element.parents())?.array().contains(where: { DOM.tag($0) == "table" }) ?? false {
+            if element.parents().array().contains(where: { DOM.tag($0) == "table" }) {
                 continue
             }
             let value = PortalLabels.clean(DOM.text(element))
@@ -411,7 +411,7 @@ public enum PortalPageParser {
             }
         }
 
-        let ancestors = (try? element.parents())?.array() ?? []
+        let ancestors = element.parents().array()
 
         // Legacy table layout: the caption sits in the cell before the control.
         for ancestor in ancestors {
@@ -449,7 +449,7 @@ public enum PortalPageParser {
 
     private static func helpText(for element: Element) -> String? {
         let describedBy = DOM.attr(element, "aria-describedby")
-        if !describedBy.isEmpty, let parent = try? element.ownerDocument() {
+        if !describedBy.isEmpty, let parent = element.ownerDocument() {
             if let help = DOM.byID(parent, describedBy) {
                 let text = PortalLabels.clean(DOM.text(help))
                 if !text.isEmpty { return text }

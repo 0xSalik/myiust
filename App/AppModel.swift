@@ -201,17 +201,17 @@ final class AppModel {
         }
         isDemo = demoMode
         client = demoMode ? MockPortalClient() : LivePortalClient()
-        #else
-        // Demo mode is compiled only into Debug builds, previews, and UI tests.
-        let demoMode = false
-        isDemo = false
-        client = LivePortalClient()
-        #endif
         cache = try? SnapshotCache()
         if demoMode {
             seedDemo()
             phase = .signedIn
         }
+        #else
+        // Demo mode is compiled only into Debug builds, previews, and UI tests.
+        isDemo = false
+        client = LivePortalClient()
+        cache = try? SnapshotCache()
+        #endif
     }
 
     // MARK: - Lifecycle
@@ -611,6 +611,7 @@ final class AppModel {
         force: Bool = false
     ) async {
         guard phase == .signedIn else { return }
+        #if DEBUG
         if isDemo {
             var daily = DemoData.dailyAttendance
             daily.courseId = course.id
@@ -621,6 +622,7 @@ final class AppModel {
             dailyAttendance[course.id] = daily
             return
         }
+        #endif
         guard !isLoadingDaily else { return }
         if !force, dailyAttendance[course.id] != nil { return }
         isLoadingDaily = true

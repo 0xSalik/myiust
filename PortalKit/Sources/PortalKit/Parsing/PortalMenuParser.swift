@@ -59,7 +59,7 @@ public enum PortalMenuParser {
 
     /// The menu that directly contains a link.
     private static func closestMenu(of link: Element) -> Element? {
-        for ancestor in (try? link.parents())?.array() ?? [] {
+        for ancestor in link.parents().array() {
             if DOM.tag(ancestor) == "ul" && DOM.attr(ancestor, "class").contains("dropdown-menu") {
                 return ancestor
             }
@@ -71,7 +71,7 @@ public enum PortalMenuParser {
     private static func groupName(for link: Element) -> String {
         var sub = ""
         var outer = ""
-        for ancestor in (try? link.parents())?.array() ?? [] {
+        for ancestor in link.parents().array() {
             guard DOM.tag(ancestor) == "li" else { continue }
             let toggle = sanitized(directToggle(of: ancestor))
             guard !toggle.isEmpty else { continue }

@@ -112,10 +112,10 @@ struct PortalServiceSheet: View {
     }
 
     private var url: URL? {
-        if let absolute = URL(string: item.route), absolute.scheme != nil {
+        if let absolute = URL(string: item.resolvedRoute), absolute.scheme != nil {
             return absolute
         }
-        return URL(string: item.route, relativeTo: PortalSession.portalBaseURL)?.absoluteURL
+        return URL(string: item.resolvedRoute, relativeTo: PortalSession.portalBaseURL)?.absoluteURL
     }
 
     private var isDestructive: Bool {

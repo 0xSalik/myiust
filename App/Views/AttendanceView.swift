@@ -332,7 +332,7 @@ struct AttendanceDetailView: View {
             get: { selectedMonth },
             set: { newValue in
                 selectedMonth = newValue
-                guard let newValue else { return }
+                guard newValue != nil else { return }
                 model.dailyAttendance[snapshot.courseId] = nil
                 loadDaily(force: true)
             }

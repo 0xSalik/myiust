@@ -248,7 +248,7 @@ public enum AttendanceParser {
             courseId: course?.id ?? hiddenCourse,
             courseName: course?.name ?? "",
             session: session ?? hiddenSession,
-            month: resolvedMonth ?? "",
+            month: resolvedMonth,
             monthNumber: monthNumber,
             days: days.sorted { $0.day < $1.day },
             total: total,
