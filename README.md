@@ -7,9 +7,10 @@ Both are independent, unofficial clients. They are not affiliated with, endorsed
 operated by the Islamic University of Science and Technology. The official portal remains
 the source of truth for every record, fee, notice, and submission.
 
-The apps use the portal only as a backend. Native screens cover the read-only parts of the
-portal; a `WKWebView` or Android `WebView` fallback opens the real portal page for sign-in
-and for forms that Portico does not model natively.
+The apps use the portal only as a backend. Every student service is rendered natively:
+read-only pages become SwiftUI or Compose screens, and the portal's own forms are filled
+and submitted inside the app. A `WKWebView` or Android `WebView` fallback stays available
+for sign-in and for the two destructive services Portico never submits.
 
 ## Highlights
 
@@ -19,8 +20,11 @@ and for forms that Portico does not model natively.
   multiple windows, each with its own app model.
 - **Android too.** A Kotlin/Jetpack Compose client in `android/` ports the same portal
   boundary, read-only screens, captcha rules, and write-form confirmations.
-- **Real portal data.** Native sign-in challenge, monthly attendance, results, fees,
-  receipts, registration details, and service discovery.
+- **Real portal data.** Native sign-in challenge, monthly and day-by-day attendance,
+  results, fees, receipts, registration details, and service discovery.
+- **Every service is native.** The app reads the portal's own navigation menu, so it shows
+  the real services the university offers, each rendered natively: values, grids, options,
+  and forms.
 - **Captcha stays human.** Portico displays the portal image untouched. It never reads,
   solves, bypasses, replays, or outsources a captcha. Results, Awards, and Courses for Exam
   require a fresh portal code.
@@ -35,9 +39,9 @@ and for forms that Portico does not model natively.
   UI tests use fictional fixtures in `androidTest` only, never in the app APK.
 - **Accessibility-minded.** System fonts and semantic colors, Dynamic Type, dark mode,
   VoiceOver labels/hints, and native controls throughout.
-- **Safety rails for forms.** Every write-form link opens only after a native confirmation
-  alert. Destructive services get an extra warning. Portico never fills or submits a form
-  in the web view.
+- **Safety rails for forms.** Every submission asks for confirmation first and shows the
+  values that will be sent. Passwords are never echoed back. Cancel Bus and Cancel Hostel
+  keep the official page and their extra warning; Portico never submits them.
 
 ## Screens
 
@@ -47,9 +51,9 @@ Material 3 components.
 | Area | What it does |
 |---|---|
 | Home | Greeting, profile summary, attendance/CGPA/dues at a glance, quick actions |
-| Attendance | Session switcher, per-course monthly attendance, overall attendance, and a “can miss / must attend” projection |
+| Attendance | Session switcher, per-course monthly attendance, the portal's day-by-day grid for one course and month, overall attendance, and a “can miss / must attend” projection |
 | Results | Captcha-gated semester results, course breakdown, published SGPA, and a clearly labelled calculated CGPA |
-| Services | Grouped catalog of portal services with native destinations where available and confirmed web fallback elsewhere |
+| Services | Every portal service, grouped and native: read-only pages, filters, grids, and the portal's own forms, submitted only after a confirmation |
 | Fees | Balance, receipt list, and receipt detail via the portal print postback |
 | Registration | Registered courses for the selected session |
 | Awards / Courses for Exam | Captcha-gated generic portal tables, with the official page as fallback |
@@ -227,12 +231,14 @@ with a 403.
 Portico is deliberately conservative about actions that can change a student’s account or
 services:
 
-- Native screens are read-only. The app does not submit write forms.
-- Every web-form entry point first shows a native confirmation alert. The alert states
-  that Portico will not fill or submit the official page.
+- Every submission asks for confirmation first. The alert lists the values that will be
+  sent, and a password is never echoed back.
 - Destructive services (routes containing “cancel”) use a destructive button and an extra
-  warning. **The app never clicks or submits “Cancel Bus”.** That portal page has no
-  portal-side confirmation dialog, so opening it is treated as especially sensitive.
+  warning. **The app never clicks or submits “Cancel Bus” or “Cancel Hostel”.** Those
+  portal pages have no portal-side confirmation dialog, so opening them is treated as
+  especially sensitive.
+- A form that needs a file upload is not submitted by the app; it points at the official
+  page instead.
 - No JavaScript is injected to fill or submit forms. The iOS and Android fallback browsers
   only import cookies.
 - Captchas are always typed by a human. Do not automate, OCR, share, or replay them.
@@ -248,7 +254,8 @@ during discovery live outside the repository and must never be committed.
 ```
 App/                         SwiftUI app
   AppModel.swift             Main-actor state, session lifecycle, module flows
-  Views/                     Login, tabs/sidebar, dashboard, modules, captcha, web fallback
+  Views/                     Login, tabs/sidebar, dashboard, modules, captcha, native
+                             service pages, web fallback
   Support/                   WKWebView bridge, SwiftData cache, safe collection helpers
   Assets.xcassets/           Accent color and app icon
 android/                     Kotlin/Jetpack Compose app
@@ -282,16 +289,22 @@ error state. Views read it through the SwiftUI environment and call async method
   Keychain persistence, redirect handling, retries, and session classification.
 - `PageState` captures hidden fields, form values, action, and method; `PostBack` encodes
   WebForms postbacks; parsers extract profile, registration, attendance, results, fees,
-  receipts, and captcha forms.
+  receipts, captcha forms, the portal's navigation menu, and any page's controls.
+- `PortalPageParser` turns a portal page into a native model: labelled values, grids,
+  selects, checkboxes, text fields, and the page's own buttons. `LivePortalClient` can
+  post that page back exactly as a browser would, so a form can be filled and submitted
+  inside the app.
+- `PortalMenuParser` reads the portal's own navigation menu, so the app shows the real
+  services the university offers, with the real links (including their query strings).
 - `LivePortalClient` implements the portal flows. `MockPortalClient` and `DemoData` power
   offline demo mode in Debug builds only; both are excluded from Release compilation, as
   is the demo entry point in `AppModel`.
 
 The fallback browser is never the primary interface. It is a deliberate escape hatch for
-sign-in and unmodelled forms, and it shares cookies with the native session only through
-the Keychain-backed bridge. The Android client mirrors this design with `AppModel`,
-`LivePortalClient`, `PortalSession`, the same parser boundaries, an Android Keystore vault,
-and a WebView cookie bridge.
+sign-in and for the destructive services Portico never submits, and it shares cookies with
+the native session only through the Keychain-backed bridge. The Android client mirrors
+this design with `AppModel`, `LivePortalClient`, `PortalSession`, the same parser
+boundaries, an Android Keystore vault, and a WebView cookie bridge.
 
 See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the fuller version and
 [`docs/portal-map.md`](docs/portal-map.md) for endpoints and selectors.

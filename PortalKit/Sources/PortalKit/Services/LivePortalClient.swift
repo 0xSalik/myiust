@@ -155,9 +155,11 @@ public final class LivePortalClient: PortalClient, Sendable {
             profile.rollNumber = registration.rollNumber
             profile.batch = registration.batch
         }
+        // The portal's own menu supplies the real address of every service.
+        let menu = PortalMenuParser.items(in: account.text)
         return DashboardSnapshot(
             profile: profile,
-            services: ServiceCatalog.all,
+            services: ServiceCatalog.resolved(with: menu, baseURL: url("/Services/")),
             balanceText: balance
         )
     }
@@ -286,6 +288,152 @@ public final class LivePortalClient: PortalClient, Sendable {
             throw PortalError.parse(page: "attendance", reason: "no rows")
         }
         return AttendanceOverview(courses: snapshots, requiredPercentage: required)
+    }
+
+    /// The month filters the portal offers for a session.
+    public func attendanceMonthOptions(session sessionName: String? = nil) async throws -> [AttendanceMonthOption] {
+        let response = try await session.request(PortalRequest.get(url("/Services/Atnd_ViewMonthlyAttendance")))
+        var html = response.text
+        guard var descriptor = AttendanceParser.formDescriptor(in: html) else {
+            throw PortalError.parse(page: "attendance", reason: "form")
+        }
+        let selected = AttendanceParser.selectedSession(in: html)
+        if let sessionName, selected != sessionName {
+            let state = try PageState.extract(from: html, pageURL: response.finalURL)
+            let fields = PostBack.body(
+                pageState: state,
+                values: [
+                    descriptor.sessionField: sessionName,
+                    descriptor.hfSessionField: sessionName
+                ],
+                eventTarget: descriptor.sessionField
+            )
+            let switched = try await session.request(
+                PortalRequest.postForm(response.finalURL, fields: fields)
+            )
+            html = switched.text
+            guard let updated = AttendanceParser.formDescriptor(in: html) else {
+                throw PortalError.parse(page: "attendance", reason: "form after session")
+            }
+            descriptor = updated
+        }
+        return descriptor.monthOptions
+    }
+
+    /// The portal's day-by-day attendance for one course and one month.
+    ///
+    /// The portal only offers this when a single month filter is selected, so
+    /// the flow repeats the monthly request with exactly one month checked and
+    /// then follows the daily link the portal renders in its own response.
+    public func attendanceDaily(
+        course: Course,
+        session sessionName: String,
+        month: AttendanceMonthOption
+    ) async throws -> AttendanceDaily {
+        let page = try await session.request(PortalRequest.get(url("/Services/Atnd_ViewMonthlyAttendance")))
+        var html = page.text
+        var state = try PageState.extract(from: html, pageURL: page.finalURL)
+        guard var descriptor = AttendanceParser.formDescriptor(in: html) else {
+            throw PortalError.parse(page: "attendance", reason: "form")
+        }
+
+        let selected = AttendanceParser.selectedSession(in: html)
+        if selected != sessionName {
+            let fields = PostBack.body(
+                pageState: state,
+                values: [
+                    descriptor.sessionField: sessionName,
+                    descriptor.hfSessionField: sessionName
+                ],
+                eventTarget: descriptor.sessionField
+            )
+            let switched = try await session.request(
+                PortalRequest.postForm(page.finalURL, fields: fields)
+            )
+            html = switched.text
+            state = try PageState.extract(from: html, pageURL: switched.finalURL)
+            guard let updated = AttendanceParser.formDescriptor(in: html) else {
+                throw PortalError.parse(page: "attendance", reason: "form after session")
+            }
+            descriptor = updated
+        }
+
+        let resolvedCourse = AttendanceParser.courses(in: html).first { $0.id == course.id } ?? course
+        let monthField = month.field.isEmpty
+            ? descriptor.monthOptions.first { $0.label == month.label }?.field
+            : month.field
+        guard let monthField, !monthField.isEmpty else {
+            throw PortalError.parse(page: "attendance", reason: "month")
+        }
+
+        var values = state.submissionValues()
+        values[descriptor.sessionField] = sessionName
+        values[descriptor.courseField] = resolvedCourse.id
+        values[descriptor.hfSessionField] = sessionName
+        values[descriptor.hfSectionField] = state.hiddenFields[descriptor.hfSectionField] ?? ""
+        // Exactly one month filter, which is what makes the portal offer the
+        // daily grid for that month.
+        for option in descriptor.monthOptions where option.field != monthField {
+            values.removeValue(forKey: option.field)
+        }
+        values[monthField] = "on"
+
+        let fields = PostBack.body(
+            pageState: state,
+            values: values,
+            submit: (descriptor.submitField, descriptor.submitValue)
+        )
+        let posted = try await session.request(
+            PortalRequest.postForm(page.finalURL, fields: fields)
+        )
+        guard let link = AttendanceParser.dailyLink(in: posted.text, pageURL: posted.finalURL) else {
+            throw PortalError.parse(page: "daily attendance", reason: "link")
+        }
+        let dailyPage = try await session.request(PortalRequest.get(link))
+        return try AttendanceParser.parseDailyPage(
+            html: dailyPage.text,
+            course: resolvedCourse,
+            session: sessionName,
+            month: month.label
+        )
+    }
+
+    // MARK: - Generic native pages
+
+    /// Fetches any portal service and returns it as a native page.
+    public func portalPage(route: String) async throws -> PortalPage {
+        let response = try await session.request(PortalRequest.get(url(route)))
+        if response.finalURL.path.lowercased().contains("errorpage") {
+            throw PortalError.portalUnavailable(
+                "The portal returned an error page for this service. It may be unavailable right now."
+            )
+        }
+        return PortalPageParser.parse(html: response.text, route: route, pageURL: response.finalURL)
+    }
+
+    /// Submits a native page's form exactly as a browser would, and returns
+    /// the portal's response as a new native page.
+    public func submitPortalPage(
+        page: PortalPage,
+        values: [String: String],
+        action: PortalAction?
+    ) async throws -> PortalPage {
+        let target = page.formAction.flatMap { URL(string: $0) }
+            ?? page.pageURL
+            ?? url(page.route)
+        let state = PageState(hiddenFields: page.hiddenFields, pageURL: page.pageURL)
+        let fields = PostBack.body(
+            pageState: state,
+            values: values,
+            submit: action.map { ($0.name, $0.value) }
+        )
+        let response = try await session.request(PortalRequest.postForm(target, fields: fields))
+        if response.finalURL.path.lowercased().contains("errorpage") {
+            throw PortalError.portalUnavailable(
+                "The portal returned an error page instead of a result. Nothing was confirmed."
+            )
+        }
+        return PortalPageParser.parse(html: response.text, route: page.route, pageURL: response.finalURL)
     }
 
     // MARK: - Captcha modules

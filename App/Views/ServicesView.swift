@@ -6,6 +6,7 @@ enum ServiceDestination: Hashable {
     case coursesForExam
     case registration
     case fees
+    case service(ServiceItem)
 }
 
 struct ServicesView: View {
@@ -27,7 +28,7 @@ struct ServicesView: View {
             }
 
             Section {
-                Text("Portal forms open the official page only after your confirmation. Portico never fills or submits a write form automatically. Destructive services show an extra warning.")
+                Text("Every service is shown natively. Portico sends a form to the portal only after you confirm it, and destructive services always open the official page with a warning.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -44,6 +45,8 @@ struct ServicesView: View {
                 RegistrationDetailView()
             case .fees:
                 FeesView()
+            case .service(let item):
+                ServiceDetailView(item: item)
             }
         }
         .sheet(item: $selectedWebService) { item in
@@ -74,29 +77,12 @@ struct ServicesView: View {
 
     @ViewBuilder
     private func row(for item: ServiceItem) -> some View {
-        if let destination = nativeDestination(for: item) {
-            NavigationLink(value: destination) {
-                ServiceLabel(item: item, isDestructive: isDestructive(item))
+        switch item.behavior {
+        case .nativePage, .nativeForm:
+            NavigationLink(value: ServiceDestination.service(item)) {
+                ServiceLabel(item: item, isDestructive: false)
             }
-        } else if item.kind == .attendance {
-            Button {
-                model.selectedTab = .attendance
-            } label: {
-                ServiceLabel(item: item, isDestructive: false, showsDisclosure: true)
-            }
-        } else if item.kind == .results {
-            Button {
-                model.selectedTab = .results
-            } label: {
-                ServiceLabel(item: item, isDestructive: false, showsDisclosure: true)
-            }
-        } else if item.kind == .profile {
-            Button {
-                model.selectedTab = .profile
-            } label: {
-                ServiceLabel(item: item, isDestructive: false, showsDisclosure: true)
-            }
-        } else if item.kind == .external {
+        case .external:
             Button {
                 if let url = URL(string: item.route) {
                     openURL(url)
@@ -104,16 +90,28 @@ struct ServicesView: View {
             } label: {
                 ServiceLabel(item: item, isDestructive: false, showsDisclosure: true)
             }
-        } else {
+        case .webPage:
             Button {
                 pendingPortalService = item
             } label: {
                 ServiceLabel(item: item, isDestructive: isDestructive(item), showsDisclosure: true)
             }
+        case .dedicated:
+            if let destination = dedicatedDestination(for: item) {
+                NavigationLink(value: destination) {
+                    ServiceLabel(item: item, isDestructive: false)
+                }
+            } else {
+                Button {
+                    openDedicatedTab(for: item)
+                } label: {
+                    ServiceLabel(item: item, isDestructive: false, showsDisclosure: true)
+                }
+            }
         }
     }
 
-    private func nativeDestination(for item: ServiceItem) -> ServiceDestination? {
+    private func dedicatedDestination(for item: ServiceItem) -> ServiceDestination? {
         switch item.route {
         case "/Services/Awards":
             return .awards
@@ -128,7 +126,23 @@ struct ServicesView: View {
         }
     }
 
+    private func openDedicatedTab(for item: ServiceItem) {
+        switch item.kind {
+        case .attendance:
+            model.selectedTab = .attendance
+        case .results:
+            model.selectedTab = .results
+        case .profile:
+            model.selectedTab = .profile
+        case .fees:
+            model.selectedTab = .profile
+        case .external, .webForm, .fallback:
+            break
+        }
+    }
+
     private func isDestructive(_ item: ServiceItem) -> Bool {
+        if item.isDestructive { return true }
         let text = "\(item.title) \(item.route)".lowercased()
         return text.contains("cancel")
     }
@@ -145,15 +159,22 @@ struct ServicesView: View {
 
     private var sections: [(String, [ServiceItem])] {
         let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
-        return ServiceCatalog.grouped().compactMap { group, items in
-            let filtered = items.filter { item in
-                guard !query.isEmpty else { return true }
-                return item.title.localizedCaseInsensitiveContains(query)
-                    || item.route.localizedCaseInsensitiveContains(query)
-                    || item.group.localizedCaseInsensitiveContains(query)
-                    || (item.subtitle?.localizedCaseInsensitiveContains(query) ?? false)
-            }
-            return filtered.isEmpty ? nil : (group, filtered)
+        let items = model.dashboard?.services ?? ServiceCatalog.all
+        let filtered = items.filter { item in
+            guard !query.isEmpty else { return true }
+            return item.title.localizedCaseInsensitiveContains(query)
+                || item.route.localizedCaseInsensitiveContains(query)
+                || item.group.localizedCaseInsensitiveContains(query)
+                || (item.subtitle?.localizedCaseInsensitiveContains(query) ?? false)
+        }
+        // The portal's own groups come first, then anything the portal adds.
+        var order = ServiceCatalog.groups
+        for item in filtered where !order.contains(item.group) {
+            order.append(item.group)
+        }
+        return order.compactMap { group in
+            let groupItems = filtered.filter { $0.group == group }
+            return groupItems.isEmpty ? nil : (group, groupItems)
         }
     }
 }
@@ -175,6 +196,11 @@ struct ServiceLabel: View {
                 if let subtitle = item.subtitle, !subtitle.isEmpty {
                     Text(subtitle)
                         .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                if let note = item.note, !note.isEmpty {
+                    Text(note)
+                        .font(.caption2)
                         .foregroundStyle(.secondary)
                 }
                 if isDestructive {

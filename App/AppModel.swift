@@ -45,6 +45,53 @@ struct AppMessage: Identifiable, Equatable {
     var isError: Bool
 }
 
+/// The state of one generic portal service rendered natively.
+struct ServicePageState {
+    var page: PortalPage?
+    /// The values the user has entered or changed, keyed by control name.
+    var values: [String: String] = [:]
+    var isLoading = false
+    var isSubmitting = false
+    var error: String?
+    /// Set after a submission so the screen can explain the portal's answer.
+    var resultNotice: String?
+
+    /// The values a browser would send for the untouched form.
+    static func initialValues(for page: PortalPage) -> [String: String] {
+        var values: [String: String] = [:]
+        for control in page.controls {
+            switch control.kind {
+            case .radio:
+                if !control.value.isEmpty { values[control.name] = control.value }
+            case .checkbox:
+                values[control.name] = control.value
+            default:
+                values[control.name] = control.value
+            }
+        }
+        return values
+    }
+
+    /// The values that will actually be sent, with the user's edits applied.
+    static func submissionValues(for page: PortalPage, overrides: [String: String]) -> [String: String] {
+        var values = page.submissionValues
+        for control in page.controls {
+            guard let override = overrides[control.name] else { continue }
+            switch control.kind {
+            case .checkbox, .radio:
+                if override.isEmpty {
+                    values.removeValue(forKey: control.name)
+                } else {
+                    values[control.name] = override
+                }
+            default:
+                values[control.name] = override
+            }
+        }
+        return values
+    }
+}
+
 enum CaptchaModule: Equatable, Sendable {
     case results
     case awards(semester: String)
@@ -91,6 +138,15 @@ final class AppModel {
     var results: ResultsSnapshot?
     var fees: FeeStatement?
     var registration: RegistrationSnapshot?
+
+    /// Generic native pages, keyed by service route.
+    var servicePages: [String: ServicePageState] = [:]
+    /// The portal's month filters for the attendance session.
+    var attendanceMonths: [AttendanceMonthOption] = []
+    /// Day-by-day attendance, keyed by course id.
+    var dailyAttendance: [String: AttendanceDaily] = [:]
+    var isLoadingDaily = false
+    var dailyError: String?
 
     var sessionName: String?
     var availableSessions: [String] = []
@@ -429,6 +485,7 @@ final class AppModel {
             "SPRING-2025", "AUTUMN-2024", "SPRING-2024"
         ]
         sessionName = "AUTUMN-2026"
+        attendanceMonths = DemoData.attendanceMonths
         loginChallenge = DemoData.loginChallenge()
         loginError = nil
         homeError = nil
@@ -536,6 +593,121 @@ final class AppModel {
         } catch {
             if consumeSessionExpiry(error) { return }
             attendanceError = readable(error)
+        }
+    }
+
+    // MARK: - Daily attendance
+
+    func loadAttendanceMonthsIfNeeded() async {
+        guard phase == .signedIn, !isDemo else { return }
+        guard attendanceMonths.isEmpty else { return }
+        attendanceMonths = (try? await client.attendanceMonthOptions(session: sessionName)) ?? []
+    }
+
+    func loadDailyAttendance(
+        course: Course,
+        session: String,
+        month: AttendanceMonthOption,
+        force: Bool = false
+    ) async {
+        guard phase == .signedIn else { return }
+        if isDemo {
+            var daily = DemoData.dailyAttendance
+            daily.courseId = course.id
+            daily.courseName = course.name
+            daily.session = session
+            daily.month = month.label
+            daily.monthNumber = month.monthNumber
+            dailyAttendance[course.id] = daily
+            return
+        }
+        guard !isLoadingDaily else { return }
+        if !force, dailyAttendance[course.id] != nil { return }
+        isLoadingDaily = true
+        dailyError = nil
+        defer { isLoadingDaily = false }
+        do {
+            let daily = try await client.attendanceDaily(
+                course: course,
+                session: session,
+                month: month
+            )
+            dailyAttendance[course.id] = daily
+        } catch {
+            if consumeSessionExpiry(error) { return }
+            dailyError = readable(error)
+        }
+    }
+
+    func clearDailyAttendance() {
+        dailyAttendance = [:]
+        dailyError = nil
+    }
+
+    // MARK: - Generic native service pages
+
+    func serviceState(for route: String) -> ServicePageState {
+        servicePages[route] ?? ServicePageState()
+    }
+
+    func loadServicePage(_ item: ServiceItem, force: Bool = false) async {
+        guard phase == .signedIn else { return }
+        let existing = servicePages[item.route]
+        if !force, existing?.page != nil, existing?.error == nil { return }
+        if existing?.isLoading == true { return }
+
+        var state = existing ?? ServicePageState()
+        state.isLoading = true
+        state.error = nil
+        servicePages[item.route] = state
+
+        do {
+            let page = try await client.portalPage(route: item.resolvedRoute)
+            var updated = ServicePageState()
+            updated.page = page
+            updated.values = ServicePageState.initialValues(for: page)
+            servicePages[item.route] = updated
+        } catch {
+            if consumeSessionExpiry(error) { return }
+            var failed = state
+            failed.isLoading = false
+            failed.error = readable(error)
+            servicePages[item.route] = failed
+        }
+    }
+
+    func setServiceValue(_ value: String, name: String, route: String) {
+        var state = serviceState(for: route)
+        state.values[name] = value
+        servicePages[route] = state
+    }
+
+    /// Submits the native page's form. The caller must confirm first.
+    func submitServicePage(_ item: ServiceItem, action: PortalAction) async {
+        guard let state = servicePages[item.route], let page = state.page else { return }
+        var working = state
+        working.isSubmitting = true
+        working.error = nil
+        servicePages[item.route] = working
+
+        do {
+            let values = ServicePageState.submissionValues(for: page, overrides: state.values)
+            let result = try await client.submitPortalPage(
+                page: page,
+                values: values,
+                action: action
+            )
+            var updated = ServicePageState()
+            updated.page = result
+            updated.values = ServicePageState.initialValues(for: result)
+            updated.resultNotice = result.notices.first ?? "The portal accepted the request."
+            servicePages[item.route] = updated
+        } catch {
+            if consumeSessionExpiry(error) { return }
+            var failed = working
+            failed.isSubmitting = false
+            failed.error = readable(error)
+            servicePages[item.route] = failed
         }
     }
 
@@ -874,6 +1046,10 @@ final class AppModel {
         registration = nil
         sessionName = nil
         availableSessions = []
+        servicePages = [:]
+        attendanceMonths = []
+        dailyAttendance = [:]
+        dailyError = nil
         homeError = nil
         attendanceError = nil
         feesError = nil

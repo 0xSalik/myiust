@@ -28,8 +28,11 @@ Last updated: 2026-11-03
   - The authenticated Dashboard has a “Log off” anchor with a `__doPostBack` event target.
     `/Account/Logout` is not a valid route. Portico always wipes locally even if this fails.
 - [x] Is daily attendance available?
-  - No. It currently returns `/ErrorPage?type=error` (“Server Busy”). Monthly attendance is
-    supported and works.
+  - Yes, through the monthly page. When exactly one month filter is selected, the portal's
+    response links to `/Services/Atnd_ViewDailyAttendance?Session=…&CrsId=…&Section=…&ForTheMonth=…`,
+    whose grid (`table#cphMain_grdList`) lists one value per date and a monthly total.
+    The separate “Daily Attendance” menu link still returns `/ErrorPage?type=error`
+    (“Server Busy”) and is not used.
 - [x] Can the web fallback load the portal?
   - Yes, with the desktop UA and desktop content mode. Default WKWebView UA produced a 403
     page. The official login page and captcha render in the fallback.
@@ -89,8 +92,10 @@ Last updated: 2026-11-03
 - [ ] Awards: why did one live challenge request return HTTP 301? Is the challenge page
   reachable after a fresh session, or is a redirect/extra cookie required?
 - [ ] Courses for Exam: same live captcha verification.
-- [ ] Is there a stable read-only daily attendance endpoint, independent of the broken
+- [x] Is there a stable read-only daily attendance endpoint, independent of the broken
   “Daily Attendance” link?
+  - The per-course daily grid answers that need. It is reached from the monthly response,
+    so it needs a monthly postback with one month filter checked before it can be read.
 
 ## Write forms and safety
 

@@ -112,7 +112,7 @@ final class PorticoUITests: XCTestCase {
         XCTAssertFalse(app.buttons["Open official portal page"].exists)
     }
 
-    func testWebFormConfirmationOpensSheet() throws {
+    func testNativeServiceFormOpensAndConfirmsBeforeSending() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-demo"]
         app.launch()
@@ -123,20 +123,86 @@ final class PorticoUITests: XCTestCase {
         let search = app.searchFields["Search services"]
         XCTAssertTrue(search.waitForExistence(timeout: 5))
         search.tap()
-        search.typeText("View Lecture Plan")
-        XCTAssertTrue(app.staticTexts["View Lecture Plan"].waitForExistence(timeout: 5))
-        app.staticTexts["View Lecture Plan"].firstMatch.tap()
+        search.typeText("Transport Apply")
 
-        let message = app.staticTexts.containing(
-            NSPredicate(format: "label CONTAINS[c] %@", "does not fill or submit the form")
+        XCTAssertTrue(app.staticTexts["Transport Apply"].waitForExistence(timeout: 5))
+        app.staticTexts["Transport Apply"].firstMatch.tap()
+
+        XCTAssertTrue(app.navigationBars["Transport Apply"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Form"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Route"].exists)
+        for _ in 0..<6 {
+            if app.buttons["Submit"].exists { break }
+            app.swipeUp()
+        }
+        XCTAssertTrue(app.buttons["Submit"].waitForExistence(timeout: 5))
+        attachScreenshot(app, name: "native-service-form")
+
+        // A submission always asks first.
+        app.buttons["Submit"].tap()
+        let confirm = app.staticTexts.containing(
+            NSPredicate(format: "label CONTAINS[c] %@", "Send this to the portal?")
         ).firstMatch
-        XCTAssertTrue(message.waitForExistence(timeout: 5))
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Send to portal"].exists)
         XCTAssertTrue(app.buttons["Cancel"].exists)
-        app.buttons["Open official portal page"].tap()
+        attachScreenshot(app, name: "native-service-confirm")
+        app.buttons["Cancel"].tap()
+        XCTAssertFalse(app.buttons["Send to portal"].exists)
+    }
 
-        XCTAssertTrue(app.navigationBars["View Lecture Plan"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Portal forms are disabled in demo mode"].exists)
-        app.buttons["Done"].tap()
+    func testCancelHostelKeepsTheOfficialPageAndWarning() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-demo"]
+        app.launch()
+
+        XCTAssertTrue(app.tabBars.buttons["Services"].waitForExistence(timeout: 8))
+        app.tabBars.buttons["Services"].tap()
+
+        let search = app.searchFields["Search services"]
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.tap()
+        search.typeText("Cancel Hostel")
+        XCTAssertTrue(app.staticTexts["Cancel Hostel"].waitForExistence(timeout: 5))
+        app.staticTexts["Cancel Hostel"].firstMatch.tap()
+
+        let warning = app.staticTexts.containing(
+            NSPredicate(format: "label CONTAINS[c] %@", "can change or cancel a service")
+        ).firstMatch
+        XCTAssertTrue(warning.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Open official portal page"].exists)
+        app.buttons["Cancel"].tap()
+    }
+
+    func testDailyAttendanceShowsPerDateCounts() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-demo"]
+        app.launch()
+
+        XCTAssertTrue(app.tabBars.buttons["Attendance"].waitForExistence(timeout: 8))
+        app.tabBars.buttons["Attendance"].tap()
+
+        XCTAssertTrue(app.staticTexts["Overall"].waitForExistence(timeout: 5))
+        let course = app.staticTexts["Operating System"].firstMatch
+        for _ in 0..<5 {
+            if course.exists { break }
+            app.swipeUp()
+        }
+        XCTAssertTrue(course.waitForExistence(timeout: 5))
+        course.tap()
+
+        XCTAssertTrue(app.navigationBars["Operating System"].waitForExistence(timeout: 5))
+        for _ in 0..<5 {
+            if app.buttons["Show day-by-day attendance"].exists { break }
+            app.swipeUp()
+        }
+        let showDaily = app.buttons["Show day-by-day attendance"]
+        XCTAssertTrue(showDaily.waitForExistence(timeout: 5))
+        showDaily.tap()
+
+        XCTAssertTrue(app.staticTexts["Day by day"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Total"].waitForExistence(timeout: 5))
+        attachScreenshot(app, name: "attendance-daily")
     }
 
     func testPortalWebFallbackOpens() throws {

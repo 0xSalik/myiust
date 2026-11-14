@@ -238,6 +238,95 @@ public enum DemoData {
         )
     ]
 
+    /// The month filters the demo attendance page offers.
+    public static let attendanceMonths: [AttendanceMonthOption] = [
+        "August", "September", "October", "November", "December", "January"
+    ].enumerated().map { index, label in
+        AttendanceMonthOption(label: label, field: "ctl00$cphMain$dlMonth$ctl0\(index)$chkMonth")
+    }
+
+    /// Fictional day-by-day attendance for one course and month.
+    public static let dailyAttendance = AttendanceDaily(
+        courseId: "demo-os",
+        courseName: "Operating System",
+        session: "AUTUMN-2026",
+        month: "November",
+        monthNumber: 11,
+        days: [
+            AttendanceDay(day: 9, value: "2"),
+            AttendanceDay(day: 10, value: "1"),
+            AttendanceDay(day: 11, value: "2"),
+            AttendanceDay(day: 13, value: "1")
+        ],
+        total: 6,
+        rollNumber: student.rollNumber
+    )
+
+    /// Fictional native page for a portal service that is not modelled with a
+    /// dedicated screen. It shows the shape the app renders: notices, values,
+    /// a grid, editable controls and one action.
+    public static func servicePage(route: String) -> PortalPage {
+        PortalPage(
+            route: route,
+            heading: "Transport Application",
+            notices: ["Demo mode. This form is fictional and is never sent to the portal."],
+            fields: [
+                PortalField(id: "demo-name", label: "Name", value: student.name),
+                PortalField(id: "demo-registration", label: "Registration No", value: student.registrationNumber),
+                PortalField(id: "demo-semester", label: "Semester", value: student.semester ?? "5")
+            ],
+            tables: [
+                PortalTable(
+                    id: "demo-routes",
+                    caption: "Available Routes",
+                    headers: ["Route", "From", "To", "Timing"],
+                    rows: [
+                        ["R1", "SAMPLE CITY", "IUST Campus", "07:30"],
+                        ["R2", "SAMPLE CITY", "IUST Campus", "08:15"]
+                    ]
+                )
+            ],
+            controls: [
+                PortalControl(
+                    id: "demo-route",
+                    name: "ctl00$cphMain$ddlRoute",
+                    label: "Route",
+                    kind: .select,
+                    value: "R1",
+                    options: [
+                        PortalOption(value: "R1", label: "R1", isSelected: true),
+                        PortalOption(value: "R2", label: "R2", isSelected: false)
+                    ],
+                    isRequired: true
+                ),
+                PortalControl(
+                    id: "demo-stop",
+                    name: "ctl00$cphMain$txtStop",
+                    label: "Stop",
+                    kind: .text,
+                    value: ""
+                ),
+                PortalControl(
+                    id: "demo-consent",
+                    name: "ctl00$cphMain$chkConsent",
+                    label: "I agree to the transport rules",
+                    kind: .checkbox,
+                    value: ""
+                )
+            ],
+            actions: [
+                PortalAction(
+                    id: "demo-submit",
+                    name: "ctl00$cphMain$btnSubmit",
+                    value: "Submit",
+                    label: "Submit",
+                    isPrimary: true
+                )
+            ],
+            hiddenFields: ["__VIEWSTATE": "demo", "__EVENTVALIDATION": "demo"]
+        )
+    }
+
     private static func fakeCourse(
         _ code: String,
         _ title: String,

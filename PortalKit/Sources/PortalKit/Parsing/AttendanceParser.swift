@@ -9,6 +9,8 @@ public struct AttendanceFormDescriptor: Sendable {
     public var submitValue: String
     public var hfSessionField: String
     public var hfSectionField: String
+    /// The month filters with the portal's own labels.
+    public var monthOptions: [AttendanceMonthOption]
 
     public init(
         sessionField: String,
@@ -17,7 +19,8 @@ public struct AttendanceFormDescriptor: Sendable {
         submitField: String,
         submitValue: String,
         hfSessionField: String,
-        hfSectionField: String
+        hfSectionField: String,
+        monthOptions: [AttendanceMonthOption] = []
     ) {
         self.sessionField = sessionField
         self.courseField = courseField
@@ -26,6 +29,15 @@ public struct AttendanceFormDescriptor: Sendable {
         self.submitValue = submitValue
         self.hfSessionField = hfSessionField
         self.hfSectionField = hfSectionField
+        self.monthOptions = monthOptions
+    }
+
+    /// The month checkbox that matches a label such as "November".
+    public func monthOption(matching label: String) -> AttendanceMonthOption? {
+        let target = label.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return monthOptions.first { option in
+            option.label.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == target
+        }
     }
 }
 
@@ -34,9 +46,13 @@ public enum AttendanceParser {
         guard let document = try? DOM.document(html) else { return nil }
         guard let session = DOM.byID(document, "cphMain_dlSession"),
               let courses = DOM.byID(document, "cphMain_dlCourses") else { return nil }
-        let monthFields = DOM.select(document, "table#cphMain_dlMonth input[type=checkbox]").map {
-            DOM.attr($0, "name")
-        }.filter { !$0.isEmpty }
+        let checkboxes = DOM.select(document, "table#cphMain_dlMonth input[type=checkbox]")
+        let monthFields = checkboxes.map { DOM.attr($0, "name") }.filter { !$0.isEmpty }
+        let monthOptions = checkboxes.compactMap { checkbox -> AttendanceMonthOption? in
+            let field = DOM.attr(checkbox, "name")
+            guard !field.isEmpty else { return nil }
+            return AttendanceMonthOption(label: monthLabel(for: checkbox, document: document), field: field)
+        }
         let submit = DOM.select(document, "input[type=submit]").first {
             DOM.attr($0, "id").lowercased().contains("btngetdetails")
         } ?? DOM.select(document, "input[type=submit]").first
@@ -48,8 +64,25 @@ public enum AttendanceParser {
             submitField: DOM.attr(submit, "name"),
             submitValue: DOM.attr(submit, "value").isEmpty ? "Get Details" : DOM.attr(submit, "value"),
             hfSessionField: "ctl00$cphMain$hfSession",
-            hfSectionField: "ctl00$cphMain$hfSection"
+            hfSectionField: "ctl00$cphMain$hfSection",
+            monthOptions: monthOptions
         )
+    }
+
+    /// The month checkbox caption, taken from its `<label for>` element.
+    private static func monthLabel(for checkbox: Element, document: Document) -> String {
+        let id = DOM.attr(checkbox, "id")
+        if !id.isEmpty {
+            for label in DOM.select(document, "label") where DOM.attr(label, "for") == id {
+                let text = DOM.normalized(DOM.text(label))
+                if !text.isEmpty { return text }
+            }
+        }
+        if let previous = try? checkbox.previousElementSibling() {
+            let text = DOM.normalized(DOM.text(previous))
+            if !text.isEmpty { return text }
+        }
+        return ""
     }
 
     public static func sessions(in html: String) -> [String] {
@@ -155,4 +188,95 @@ public enum AttendanceParser {
         )
     }
 
+    /// The portal's daily attendance grid for one course and one month.
+    ///
+    /// The grid has a `SNo` column, a `RollNo` column, one column per date
+    /// that had a class, and a `Total` column.
+    public static func parseDailyPage(
+        html: String,
+        course: Course? = nil,
+        session: String? = nil,
+        month: String? = nil
+    ) throws -> AttendanceDaily {
+        let document = try DOM.document(html)
+        guard let table = DOM.byID(document, "cphMain_grdList") else {
+            throw PortalError.parse(page: "daily attendance", reason: "grid")
+        }
+        let rows = DOM.directRows(table)
+        guard let headerIndex = rows.firstIndex(where: { !DOM.select($0, "th").isEmpty }) else {
+            throw PortalError.parse(page: "daily attendance", reason: "header")
+        }
+        let headers = DOM.cellTexts(rows[headerIndex]).map { DOM.normalized($0).uppercased() }
+        let dataRow = rows[(headerIndex + 1)...].first { row in
+            !DOM.directCells(row).isEmpty
+        }
+        guard let dataRow else {
+            throw PortalError.parse(page: "daily attendance", reason: "row")
+        }
+        let cells = DOM.cellTexts(dataRow)
+
+        var days: [AttendanceDay] = []
+        var total: Int?
+        var rollNumber = ""
+
+        for (offset, header) in headers.enumerated() {
+            guard offset < cells.count else { continue }
+            let cell = DOM.normalized(cells[offset])
+            if header == "TOTAL" || header == "TOTALCLASSES" {
+                total = DOM.integer(cell)
+                continue
+            }
+            if header == "ROLLNO" || header == "ROLL NO" {
+                rollNumber = cell
+                continue
+            }
+            if header == "SNO" || header == "S NO" || header == "SR NO" {
+                continue
+            }
+            guard let day = DOM.integer(header), (1...31).contains(day) else { continue }
+            days.append(AttendanceDay(day: day, value: cell))
+        }
+
+        let hiddenSession = DOM.normalized(DOM.attr(DOM.byID(document, "cphMain_hfSession"), "value"))
+        let hiddenCourse = DOM.normalized(DOM.attr(DOM.byID(document, "cphMain_hfCrsId"), "value"))
+        let hiddenMonth = DOM.normalized(DOM.attr(DOM.byID(document, "cphMain_hfForTheMonth"), "value"))
+        let resolvedMonth = month ?? hiddenMonth
+        let monthNumber = AttendanceMonthOption.monthNumber(for: resolvedMonth)
+            ?? (hiddenMonth.isEmpty ? nil : Int(hiddenMonth))
+
+        return AttendanceDaily(
+            courseId: course?.id ?? hiddenCourse,
+            courseName: course?.name ?? "",
+            session: session ?? hiddenSession,
+            month: resolvedMonth ?? "",
+            monthNumber: monthNumber,
+            days: days.sorted { $0.day < $1.day },
+            total: total,
+            rollNumber: rollNumber
+        )
+    }
+
+    /// The daily-attendance link the portal renders when a single month is
+    /// selected. The link carries encrypted session, course, section and month
+    /// parameters, so it must be taken from the portal's own response.
+    public static func dailyLink(in html: String, pageURL: URL?) -> URL? {
+        guard let document = try? DOM.document(html) else { return nil }
+        let marker = "atnd_viewdailyattendance"
+
+        for anchor in DOM.select(document, "a") {
+            let href = DOM.attr(anchor, "href")
+            guard href.lowercased().contains(marker) else { continue }
+            if let url = DOM.absoluteURL(href, relativeTo: pageURL) { return url }
+        }
+        for element in DOM.select(document, "input, button") {
+            let onclick = DOM.attr(element, "onclick")
+            let href = DOM.attr(element, "href")
+            guard onclick.lowercased().contains(marker) || href.lowercased().contains(marker) else { continue }
+            if let url = DOM.absoluteURL(href, relativeTo: pageURL) { return url }
+            // A postback link has no usable href. The daily page is a plain
+            // route, so there is nothing to follow here.
+            return nil
+        }
+        return nil
+    }
 }

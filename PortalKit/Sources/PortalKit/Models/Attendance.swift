@@ -105,6 +105,113 @@ public struct AttendanceOverview: Codable, Sendable, Equatable {
     public var isEmpty: Bool { courses.isEmpty }
 }
 
+/// One month filter offered by the portal's attendance form.
+public struct AttendanceMonthOption: Sendable, Equatable, Hashable, Identifiable {
+    public var id: String { field }
+    /// The portal's own label, for example "August".
+    public var label: String
+    /// The WebForms field name of the month checkbox.
+    public var field: String
+    /// The calendar month number when the label is a known month.
+    public var monthNumber: Int?
+
+    public init(label: String, field: String, monthNumber: Int? = nil) {
+        self.label = label
+        self.field = field
+        self.monthNumber = monthNumber
+    }
+
+    public init(label: String, field: String) {
+        self.init(label: label, field: field, monthNumber: AttendanceMonthOption.monthNumber(for: label))
+    }
+
+    public static func monthNumber(for label: String) -> Int? {
+        let key = label.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let months = [
+            "january": 1, "february": 2, "march": 3, "april": 4, "may": 5, "june": 6,
+            "july": 7, "august": 8, "september": 9, "october": 10, "november": 11, "december": 12
+        ]
+        if let value = months[key] { return value }
+        let short = [
+            "jan": 1, "feb": 2, "mar": 3, "apr": 4, "jun": 6, "jul": 7,
+            "aug": 8, "sep": 9, "oct": 10, "nov": 11, "dec": 12
+        ]
+        return short[key]
+    }
+
+    /// The three letter form used by the monthly summary grid.
+    public var shortLabel: String {
+        switch monthNumber {
+        case 1: return "JAN"
+        case 2: return "FEB"
+        case 3: return "MAR"
+        case 4: return "APR"
+        case 5: return "MAY"
+        case 6: return "JUN"
+        case 7: return "JUL"
+        case 8: return "AUG"
+        case 9: return "SEP"
+        case 10: return "OCT"
+        case 11: return "NOV"
+        case 12: return "DEC"
+        default: return label.uppercased()
+        }
+    }
+}
+
+/// One date in the portal's daily attendance grid.
+public struct AttendanceDay: Codable, Sendable, Equatable, Hashable, Identifiable {
+    public var id: String { "\(day)-\(value)" }
+    /// Day of the month.
+    public var day: Int
+    /// The portal's own value for that date.
+    public var value: String
+    /// The value as a number when the portal uses a numeric mark.
+    public var count: Int?
+
+    public init(day: Int, value: String) {
+        self.day = day
+        self.value = value
+        self.count = Int(value.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+}
+
+/// The portal's day-by-day attendance grid for one course and one month.
+public struct AttendanceDaily: Codable, Sendable, Equatable {
+    public var courseId: String
+    public var courseName: String
+    public var session: String
+    /// The month label, for example "November".
+    public var month: String
+    public var monthNumber: Int?
+    public var days: [AttendanceDay]
+    /// The grid's own total for the month.
+    public var total: Int?
+    public var rollNumber: String
+
+    public init(
+        courseId: String,
+        courseName: String,
+        session: String,
+        month: String,
+        monthNumber: Int? = nil,
+        days: [AttendanceDay] = [],
+        total: Int? = nil,
+        rollNumber: String = ""
+    ) {
+        self.courseId = courseId
+        self.courseName = courseName
+        self.session = session
+        self.month = month
+        self.monthNumber = monthNumber
+        self.days = days
+        self.total = total
+        self.rollNumber = rollNumber
+    }
+
+    public var isEmpty: Bool { days.isEmpty }
+}
+
 public struct AttendanceProjection: Sendable, Equatable {
     /// How many future classes can be missed while remaining at or above the requirement.
     public var canMiss: Int

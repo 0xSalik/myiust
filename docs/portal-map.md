@@ -168,25 +168,27 @@ the page state, and always wipes the local Keychain session even if the portal i
 |---|---|---|---|
 | Dashboard | `/Services/Dashboard` | Partial | Service menu, logout postback; Home uses AccountDetails + catalog |
 | Account / profile | `/Services/AccountDetails` | **Validated** | Profile fields + balance; restore probe |
+| Navigation menu | every authenticated page | **Validated** | Menu groups, captions, and real service links |
 | Registration details | `/Services/RegistrationDetails` | **Validated** | Session select, course table, labels |
 | Monthly attendance | `/Services/Atnd_ViewMonthlyAttendance` | **Validated** | Session/course/month controls, per-course summary postbacks |
-| Daily attendance | link from attendance page | Blocked | Portal returns `/ErrorPage?type=error` (“Server Busy”) |
+| Daily attendance | `/Services/Atnd_ViewDailyAttendance?Session=…&CrsId=…&Section=…&ForTheMonth=…` | **Validated** | Per-date grid reached from the monthly response |
 | Results | `/Services/Results` | **Validated challenge + parser** | Captcha page, semester accordion, SGPA + courses |
 | Awards | `/Services/Awards` | **Unverified live** | Semester select, captcha page; one live challenge got HTTP 301 |
 | Courses for Exam | `/Services/CoursesForExam` | **Unverified live** | Session select, captcha page, generic tables |
 | Pending dues | `/Services/AccountDetails` | **Validated** | Balance field; fee screen |
 | Fee receipts | `/Services/PaymentReceipt` | **Validated** | Receipt table + print postbacks |
-| Security deposit | `/Services/StudentBankAccountDetails` | Web fallback | Form not modelled natively |
-| Registration form | `/Services/RegistrationForm` | Web fallback | Write form; never submitted by Portico |
-| Re-registration | `/Services/ReRegistration` | Web fallback | Write form |
-| Lecture plan | `/Services/ls-view-lecture-plan` | Web fallback | Read-only official page |
-| Acknowledge lectures | `/Services/ls-acknowledge-lecture-plan` | Web fallback | Write form |
-| Re-evaluation | `/Services/ReEvaluationNew` | Web fallback | Write form |
-| Transport / hostel / library / vehicle forms | `/Services/...` | Web fallback | Write forms; destructive ones get an extra warning |
-| Feedback | `/Services/StudentFeedbackForm` | Web fallback | Write form |
-| Grievances | `/Services/GrievanceCompose`, `/Services/GrievanceRedressal` | Web fallback | Compose is a write form; inbox is read-only |
-| NSS / research / aid / ABC / corrections / PAN / examination | `/Services/...` | Web fallback | Mixed; official page only |
-| Change password | `/Account/ManagePassword` | Web fallback | Sensitive write form; explicit confirmation first |
+| Security deposit | `/Services/StudentBankAccountDetails` | Native page | Generic native page |
+| Semester registration | `/Services/RegistrationForm` | Native form | Generic native form, confirmed submission |
+| Re-registration | `/Services/ReRegistration` | Native form | Generic native form, confirmed submission |
+| Lecture plan | `/Services/ls-view-lecture-plan` | Native page | Generic native page |
+| Acknowledge lectures | `/Services/ls-acknowledge-lecture-plan` | Native form | Generic native form, confirmed submission |
+| Re-evaluation | `/Services/ReEvaluationNew` | Native form | Generic native form, confirmed submission |
+| Transport / hostel / library / vehicle forms | `/Services/...` | Native form | Generic native form, confirmed submission |
+| Cancel Bus, Cancel Hostel | `/Services/...CancelForm` | **Official page only** | Destructive; extra warning, never submitted |
+| Feedback | `/Services/StudentFeedbackForm` | Native form | Generic native form, confirmed submission |
+| Grievances | `/Services/GrievanceCompose`, `/Services/GrievanceRedressal` | Native form / native page | Compose is a form; inbox is read-only |
+| NSS / research / aid / ABC / corrections / PAN / examination | `/Services/...` | Native page or form | Generic native page |
+| Change password | `/Account/ManagePassword` | Native form | Sensitive form; explicit confirmation first |
 
 The full native catalog lives in
 `PortalKit/Sources/PortalKit/Models/ServiceItem.swift` (`ServiceCatalog`), grouped into
@@ -251,10 +253,71 @@ recorded”) so the course does not disappear. The UI also computes a “can mis
 attend” projection from the required percentage; this is a local calculation, not a portal
 prediction.
 
-**Daily attendance is not usable.** The portal-side link currently returns
-`/ErrorPage?type=error` with “Server Busy”. The app does not attempt to scrape around this.
+### 6.4 Daily attendance
 
-### 6.4 Results
+The monthly page is the way in. Each month filter is its own WebForms field
+(`ctl00$cphMain$dlMonth$ctlNN$chkMonth`) with a `<label for>` caption such as “November”.
+When exactly one month is selected, the portal's response links to the daily grid for that
+course and month:
+
+```
+/Services/Atnd_ViewDailyAttendance?Session=…&CrsId=…&Section=…&ForTheMonth=…
+```
+
+The four parameters are encrypted by the portal, so the link must be taken from the
+portal's own response; it cannot be constructed locally.
+
+The daily page answers with `table#cphMain_grdList`:
+
+| Column | Meaning |
+|---|---|
+| `SNo` | Row number |
+| `RollNo` | The student's roll number |
+| one column per date | The value the portal recorded for that date (for example `9`, `10`) |
+| `Total` | The month's total |
+
+The page also carries `cphMain_hfSession`, `cphMain_hfCrsId`, `cphMain_hfSection`, and
+`cphMain_hfForTheMonth`, plus a `Back` submit control.
+
+Portico repeats the monthly request with exactly one month checked, follows the daily
+link from that response, and parses the grid into a date list with the portal's own
+total. The older “Daily Attendance” menu link that returned `/ErrorPage?type=error`
+(“Server Busy”) is a different route and is not used.
+
+### 6.5 Navigation menu
+
+Every authenticated page carries the portal's navigation menu. Portico reads it and
+matches it against the service catalog, so the app uses the portal's real links,
+including their query strings (`RegistrationForm?NotId=39&Session=AUTUMN-2021`).
+
+Observed menu structure:
+
+| Group | Captions |
+|---|---|
+| Registration | Semester Registration, Re-Registration, Registered Courses, Attendance, Lecture Plan (View Lecture Plan, Acknowledge Lectures, E-Content) |
+| Examination | Awards, Results, Re-Evaluation Form |
+| Facilities | Transport (Apply New, Consent Form, Route Change, Download Fee Receipt, Cancel Bus), Hostel (Apply New, Consent Form, Download Fee Receipt, Cancel Hostel), Library Membership (Library Membership Form, Reprint Membership Form) |
+| Payment | Pending Dues, Receipts, Security Deposit |
+| Feedback | FeedBack, Grievances (Compose Grievance, Grievance Redressal) |
+| Account | Change Password, Log off (not a service) |
+
+The last menu is labelled with the student's registration number. Portico replaces that
+label with “Account” so a personal identifier is never shown as a group name.
+
+### 6.6 Generic native pages
+
+Any portal page can be rendered natively:
+
+- `PortalPageParser` reads the heading, portal messages, labelled values, grids, and the
+  page's own controls (`select`, checkbox, radio, text, textarea, password, file).
+- Labels come from `<label for>`, from the cell or column before the control, or from the
+  control's own id (`ctl00$cphMain$txtName` → “Name”).
+- `LivePortalClient.submitPortalPage` posts the page back with the same hidden state a
+  browser would send, so a read-only filter and a confirmed form submission both work.
+- A page with a file input is not submitted by the app; it points at the official page.
+
+
+### 6.7 Results
 
 `GET /Services/Results` returns a captcha form. After a human code is submitted, the result
 page contains semester accordion tables:
@@ -275,7 +338,7 @@ The portal publishes **SGPA only**. Portico calculates a credit-weighted CGPA fr
 credits and the standard 10-point letter scale, and labels it “Calculated CGPA” in the UI.
 The official portal remains authoritative.
 
-### 6.5 Awards
+### 6.8 Awards
 
 `GET /Services/Awards` exposes:
 
@@ -291,13 +354,13 @@ the resulting captcha image. The response tables are parsed generically.
 is implemented from the observed captcha-form markup, but should be re-tested with a fresh
 authenticated session. The official page is available as fallback.
 
-### 6.6 Courses for Exam
+### 6.9 Courses for Exam
 
 `GET /Services/CoursesForExam` exposes `select#cphMain_ddlSession`. Portico posts the chosen
 session, then forwards the captcha form for the resulting page. The response is parsed as
 generic portal tables. **Live status is unverified**, same caveat as Awards.
 
-### 6.7 Fees and receipts
+### 6.10 Fees and receipts
 
 Balance:
 
@@ -339,18 +402,25 @@ fees, and captcha flows.
 
 ## 8. Fallback and write-form policy
 
-Portico never fills or submits a write form in the app. The web fallback:
+Portico renders every service natively. A form is filled in the app and posted with the
+portal's own hidden state, but only after an explicit confirmation that lists the values
+that will be sent. The fallback browser is used for:
 
-1. Requires a native confirmation alert before opening any `webForm` route.
-2. Uses the official portal page and the native session cookies.
-3. Imports cookies only; it never injects JavaScript or triggers a form submission.
-4. Shows an extra destructive warning for routes containing “cancel”.
+1. The portal sign-in page, when a native sign-in is not possible.
+2. The destructive services, Cancel Bus and Cancel Hostel, which open the official page
+   with an extra warning and are never submitted by Portico.
+
+The fallback:
+
+1. Uses the official portal page and the native session cookies.
+2. Imports cookies only; it never injects JavaScript or triggers a form submission.
 
 **Cancel Bus** deserves special handling: the official page has no portal-side confirmation
 dialog, so the next action there is immediately real. Portico never clicks or submits it and
 the UI carries a specific warning.
 
-Payments, uploads, and other write flows are deliberately outside the native surface.
+A form that needs a file upload is not submitted by the app; it points at the official page
+instead, because the app does not upload files.
 
 ---
 
@@ -359,7 +429,8 @@ Payments, uploads, and other write flows are deliberately outside the native sur
 - Downloads are opened/read only through the official page or explicit external links.
 - The fee payment gateway and return path were not mapped and are out of scope for the
   read-only client.
-- No native file upload or write submission is implemented.
+- The app does not upload files. A form with a file input is completed on the official
+  page.
 
 ---
 

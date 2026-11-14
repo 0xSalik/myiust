@@ -54,6 +54,38 @@ public final class MockPortalClient: PortalClient, Sendable {
         DemoData.attendance
     }
 
+    public func attendanceMonthOptions(session: String?) async throws -> [AttendanceMonthOption] {
+        DemoData.attendanceMonths
+    }
+
+    public func attendanceDaily(
+        course: Course,
+        session: String,
+        month: AttendanceMonthOption
+    ) async throws -> AttendanceDaily {
+        var daily = DemoData.dailyAttendance
+        daily.courseId = course.id
+        daily.courseName = course.name
+        daily.session = session
+        daily.month = month.label
+        daily.monthNumber = month.monthNumber
+        return daily
+    }
+
+    public func portalPage(route: String) async throws -> PortalPage {
+        DemoData.servicePage(route: route)
+    }
+
+    public func submitPortalPage(
+        page: PortalPage,
+        values: [String: String],
+        action: PortalAction?
+    ) async throws -> PortalPage {
+        var submitted = DemoData.servicePage(route: page.route)
+        submitted.notices = ["Demo mode. Nothing was sent to the portal."]
+        return submitted
+    }
+
     public func resultsChallenge() async throws -> CaptchaChallenge {
         DemoData.captchaChallenge(purpose: .results)
     }

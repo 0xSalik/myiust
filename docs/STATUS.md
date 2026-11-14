@@ -1,6 +1,6 @@
 # Portico Status
 
-Last updated: **2026-11-04**
+Last updated: **2026-11-14**
 Target: IUST student portal, `https://studentservice.iust.ac.in/`
 Deployment targets: iOS 17.0; Android minSdk 26, targetSdk 37
 Toolchains used for validation: Xcode 27.2 / Swift 6; Android Gradle Plugin 9.3.3,
@@ -12,10 +12,11 @@ Gradle 9.8.2, Kotlin 2.2.10, JDK 25, Compose BOM 2026.09.00
 |---|---|---|
 | 0 — Discovery | Complete | Stack, UA gate, login/captcha mechanics, cookies, authenticated service map, module selectors, sanitized fixtures |
 | 1 — PortalKit | Complete | Models, serialized cookie session, Keychain vault, WebForms postbacks, parsers, live/mock/demo clients, unit tests |
-| 2 — Native app | Complete | SwiftUI iPhone tabs, iPad sidebar + multi-window models, login, web fallback, Home, Attendance, Results, Services, Awards, Courses for Exam, Fees, Registration, Profile, Settings, captcha sheet, cache, demo mode |
+| 2 — Native app | Complete | SwiftUI iPhone tabs, iPad sidebar + multi-window models, login, web fallback, Home, Attendance (monthly + daily), Results, Services (every service native), Awards, Courses for Exam, Fees, Registration, Profile, Settings, captcha sheet, cache, demo mode |
 | 3 — Validation & docs | Complete | Simulator validation, dark mode/Dynamic Type/iPad checks, UI tests, README/Makefile, docs |
 | 4 — Portico release | Complete | Results credit/CGPA fix, ASCII captcha keypad, reCAPTCHA fallback classification, debug-only demo, unsigned Release IPA |
 | 5 — Android client | Implemented; live-gated | Kotlin/Jetpack Compose port of models, parsers, session, encrypted storage, native screens, WebView fallback, adaptive icon, unit and Compose UI tests |
+| 6 — Full native coverage (iOS) | Implemented; live-gated | Generic native page engine, portal menu discovery, confirmed in-app form submission, day-by-day attendance |
 
 Phase 1 was committed as `b6c7db9` (“Phase 1: portal discovery, models, parsers, and
 tests”). Phase 2 was committed as `b0ce61c` (“Phase 2: native SwiftUI app shell, session,
@@ -49,13 +50,22 @@ latest commits.
 - The unsigned release APK was signed with a dedicated release key, verified with
   `apksigner`, downloaded back from the GitHub release asset, and installed and launched
   on the API 37 emulator as version 0.0.2 (versionCode 2).
+- The iOS app now renders every portal service natively. `PortalPageParser` reads a page's
+  values, grids, and controls; `PortalMenuParser` reads the portal's own navigation menu
+  so the app uses the portal's real service links.
+- Day-by-day attendance was implemented against the portal's real markup: the monthly
+  page is re-posted with exactly one month filter checked, and the daily link from that
+  response is followed and parsed (`table#cphMain_grdList`, with `SNo`, `RollNo`, one
+  column per date, and `Total`).
+- The new attendance and service screens were inspected on the iPhone 17 Pro simulator
+  through the UI test attachments.
 
 ### Automated tests
 
 | Suite | Result |
 |---|---|---|
-| PortalKit `swift test` | 14 tests, 0 failures |
-| Portico UI tests | 6 tests, 0 failures: demo results captcha, attendance + profile, services/Awards, Cancel Bus warning, web-form confirmation + sheet, live portal web fallback |
+| PortalKit `swift test` | 27 tests, 0 failures |
+| Portico UI tests | 8 tests, 0 failures: demo results captcha, attendance + profile, services/Awards, Cancel Bus warning, Cancel Hostel warning, native service form + submission confirmation, day-by-day attendance, live portal web fallback |
 | Debug builds | iPhone 17 Pro / iOS 26.5 and iPad Pro 11-inch (M5) / iOS 26.5 succeed |
 | Release build | `generic/platform=iOS` Release build succeeds with code signing disabled; packaged as `dist/Portico-1.0.0.ipa` |
 | Demo exclusion | Release binary contains no demo entry-point text, demo student data, `DemoData`, or `MockPortalClient` symbols |
@@ -122,8 +132,11 @@ session. No write action was submitted. Verified:
 2. **Awards / Courses for Exam live captcha flow is unverified.** The native challenge flow
    is implemented; one live Awards challenge request returned `http(301)`. Both screens
    offer the official page as fallback.
-3. **Daily Attendance is unavailable.** The portal’s “Daily Attendance” link returns
-   `/ErrorPage?type=error` with “Server Busy”. Monthly attendance is the supported view.
+3. **Daily attendance is now available.** The portal’s standalone “Daily Attendance” menu
+   link still returns `/ErrorPage?type=error` with “Server Busy”, but the per-course daily
+   grid the portal offers when a single month is selected works and is implemented
+   natively. The grid reports one value per date and a monthly total; the app shows the
+   portal’s own numbers without interpreting them.
 4. **No screenshot of the native simulator window.** The simulator was launched through
    `simctl` and `DeviceHub`; screenshots were captured with `simctl`, which is sufficient for
    visual validation but does not prove a user-visible window on this machine.
@@ -143,10 +156,20 @@ session. No write action was submitted. Verified:
    distributed as a store build. The signing key is kept outside the repository.
 10. **Android UI tests do not represent live portal state.** They intentionally use fictional
     `androidTest` data; signed-in live modules have not been exercised on Android.
+11. **The new native service screens need one live human pass.** The generic page engine
+    and the day-by-day attendance grid are built against real portal markup for the
+    attendance pages, and the parser is exercised against those fixtures in the test suite.
+    The remaining services are rendered by the same parser but have not been opened with a
+    real account yet, and no form has been submitted to the live portal during validation.
+12. **The Android client does not yet have the generic native service pages or the daily
+    attendance grid.** The iOS client was completed first; the Android app still uses the
+    web fallback for those services.
 
 ## Safety status
 
 - No write form has been submitted by the app or during validation on either platform.
+  The iOS app can now submit a portal form, but only after the user confirms it in the
+  app, and nothing was sent during validation.
 - “Cancel Bus” was never clicked or submitted. iOS and Android UI tests verify the extra
   warning and the cancel path only.
 - Captchas were only displayed and, in the iOS Debug demo mode, replaced by a clearly

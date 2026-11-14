@@ -22,6 +22,22 @@ public protocol PortalClient: Sendable {
 
     func attendanceSessions() async throws -> [String]
     func attendance(session: String?) async throws -> AttendanceOverview
+    /// The month filters the portal offers for a session.
+    func attendanceMonthOptions(session: String?) async throws -> [AttendanceMonthOption]
+    func attendanceDaily(
+        course: Course,
+        session: String,
+        month: AttendanceMonthOption
+    ) async throws -> AttendanceDaily
+
+    /// Fetches any portal service as a native page.
+    func portalPage(route: String) async throws -> PortalPage
+    /// Submits a native page's form and returns the portal's response.
+    func submitPortalPage(
+        page: PortalPage,
+        values: [String: String],
+        action: PortalAction?
+    ) async throws -> PortalPage
 
     func resultsChallenge() async throws -> CaptchaChallenge
     func results(code: String, challenge: CaptchaChallenge) async throws -> ResultsSnapshot
