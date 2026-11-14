@@ -686,6 +686,10 @@ final class AppModel {
 
     /// Submits the native page's form. The caller must confirm first.
     func submitServicePage(_ item: ServiceItem, action: PortalAction) async {
+        // Destructive services never reach the native surface, and the app
+        // never posts to a cancel route, whatever the page asks for.
+        guard !item.isDestructive,
+              !item.resolvedRoute.lowercased().contains("cancel") else { return }
         guard let state = servicePages[item.route], let page = state.page else { return }
         var working = state
         working.isSubmitting = true
