@@ -246,21 +246,29 @@ public enum DemoData {
     }
 
     /// Fictional day-by-day attendance for one course and month.
-    public static let dailyAttendance = AttendanceDaily(
-        courseId: "demo-os",
-        courseName: "Operating System",
-        session: "AUTUMN-2026",
-        month: "November",
-        monthNumber: 11,
-        days: [
-            AttendanceDay(day: 9, value: "2"),
-            AttendanceDay(day: 10, value: "1"),
-            AttendanceDay(day: 11, value: "2"),
-            AttendanceDay(day: 13, value: "1")
-        ],
-        total: 6,
-        rollNumber: student.rollNumber
-    )
+    public static let dailyAttendance: AttendanceDaily = {
+        let month = 11
+        let raw: [(Int, String)] = [(9, "2"), (10, "1"), (11, "2"), (13, "1")]
+        let days = raw.map { day, value -> AttendanceDay in
+            let date = AttendanceCalendar.date(day: day, month: month, session: "AUTUMN-2026")
+            return AttendanceDay(
+                day: day,
+                value: value,
+                weekday: date.map { AttendanceCalendar.weekdayName(for: $0) },
+                date: date
+            )
+        }
+        return AttendanceDaily(
+            courseId: "demo-os",
+            courseName: "Operating System",
+            session: "AUTUMN-2026",
+            month: "November",
+            monthNumber: month,
+            days: days,
+            total: 6,
+            rollNumber: student.rollNumber
+        )
+    }()
 
     /// Fictional native page for a portal service that is not modelled with a
     /// dedicated screen. It shows the shape the app renders: notices, values,
@@ -273,7 +281,7 @@ public enum DemoData {
             fields: [
                 PortalField(id: "demo-name", label: "Name", value: student.name),
                 PortalField(id: "demo-registration", label: "Registration No", value: student.registrationNumber),
-                PortalField(id: "demo-semester", label: "Semester", value: student.semester ?? "5")
+                PortalField(id: "demo-semester", label: "Semester", value: student.semester)
             ],
             tables: [
                 PortalTable(

@@ -15,12 +15,19 @@ final class PortalMenuTests: XCTestCase {
             items.first { $0.title.caseInsensitiveCompare(title) == .orderedSame }
         }
 
-        XCTAssertEqual(item("Attendance")?.href, "Atnd_ViewMonthlyAttendance")
-        XCTAssertEqual(item("Registered Courses")?.href, "RegistrationDetails.aspx")
-        XCTAssertEqual(item("Cancel Bus")?.href, "TransportCancelForm")
-        XCTAssertEqual(item("Cancel Hostel")?.href, "HostelCancelForm")
-        XCTAssertEqual(item("Pending Dues")?.href, "AccountDetails")
-        XCTAssertEqual(item("Change Password")?.href, "../Account/ManagePassword")
+        // The portal's menu links may be relative or absolute. The app always
+        // resolves them against the portal's service pages.
+        func resolved(_ title: String) -> String? {
+            guard let entry = item(title) else { return nil }
+            return DOM.absoluteURL(entry.href, relativeTo: baseURL)?.absoluteString
+        }
+
+        XCTAssertEqual(resolved("Attendance"), "https://studentservice.iust.ac.in/Services/Atnd_ViewMonthlyAttendance")
+        XCTAssertEqual(resolved("Registered Courses"), "https://studentservice.iust.ac.in/Services/RegistrationDetails.aspx")
+        XCTAssertEqual(resolved("Cancel Bus"), "https://studentservice.iust.ac.in/Services/TransportCancelForm")
+        XCTAssertEqual(resolved("Cancel Hostel"), "https://studentservice.iust.ac.in/Services/HostelCancelForm")
+        XCTAssertEqual(resolved("Pending Dues"), "https://studentservice.iust.ac.in/Services/AccountDetails")
+        XCTAssertEqual(resolved("Change Password"), "https://studentservice.iust.ac.in/Account/ManagePassword")
 
         // The external link is marked, and signing out is not a service.
         XCTAssertEqual(item("E-Content")?.isExternal, true)
@@ -53,6 +60,7 @@ final class PortalMenuTests: XCTestCase {
             registration?.liveRoute,
             "https://studentservice.iust.ac.in/Services/RegistrationForm?NotId=39&Session=AUTUMN-2021"
         )
+        XCTAssertTrue(registration?.liveRoute?.contains("RegistrationForm") == true)
 
         let cancelBus = services.first { $0.title == "Cancel Bus" }
         XCTAssertEqual(cancelBus?.behavior, .webPage)

@@ -322,9 +322,10 @@ public final class LivePortalClient: PortalClient, Sendable {
 
     /// The portal's day-by-day attendance for one course and one month.
     ///
-    /// The portal only offers this when a single month filter is selected, so
-    /// the flow repeats the monthly request with exactly one month checked and
-    /// then follows the daily link the portal renders in its own response.
+    /// The portal only offers this when a single month filter is selected. The
+    /// flow is the browser's: post the monthly form with one month checked and
+    /// "Get Details", then post the same form again with the portal's
+    /// "Daily Attendance" button, which answers with the daily grid.
     public func attendanceDaily(
         course: Course,
         session sessionName: String,
@@ -359,39 +360,82 @@ public final class LivePortalClient: PortalClient, Sendable {
         }
 
         let resolvedCourse = AttendanceParser.courses(in: html).first { $0.id == course.id } ?? course
-        let monthField = month.field.isEmpty
-            ? descriptor.monthOptions.first { $0.label == month.label }?.field
-            : month.field
-        guard let monthField, !monthField.isEmpty else {
+        // The month field name belongs to the page the portal just served.
+        let monthField = descriptor.monthOption(matching: month.label)?.field
+            ?? descriptor.monthOption(shortLabel: month.shortLabel)?.field
+            ?? month.field
+        guard !monthField.isEmpty else {
             throw PortalError.parse(page: "attendance", reason: "month")
         }
 
+        // Step one: the portal's "Get Details" with exactly one month checked.
         var values = state.submissionValues()
         values[descriptor.sessionField] = sessionName
         values[descriptor.courseField] = resolvedCourse.id
         values[descriptor.hfSessionField] = sessionName
         values[descriptor.hfSectionField] = state.hiddenFields[descriptor.hfSectionField] ?? ""
-        // Exactly one month filter, which is what makes the portal offer the
-        // daily grid for that month.
         for option in descriptor.monthOptions where option.field != monthField {
             values.removeValue(forKey: option.field)
         }
         values[monthField] = "on"
 
-        let fields = PostBack.body(
-            pageState: state,
-            values: values,
-            submit: (descriptor.submitField, descriptor.submitValue)
+        let details = try await session.request(
+            PortalRequest.postForm(
+                page.finalURL,
+                fields: PostBack.body(
+                    pageState: state,
+                    values: values,
+                    submit: (descriptor.submitField, descriptor.submitValue)
+                )
+            )
         )
-        let posted = try await session.request(
-            PortalRequest.postForm(page.finalURL, fields: fields)
-        )
-        guard let link = AttendanceParser.dailyLink(in: posted.text, pageURL: posted.finalURL) else {
-            throw PortalError.parse(page: "daily attendance", reason: "link")
+
+        // Step two: the same form again, this time with the portal's
+        // "Daily Attendance" button. That button only exists once "Get
+        // Details" has rendered the results, so the form is read again from
+        // the response.
+        let detailsDescriptor = AttendanceParser.formDescriptor(in: details.text) ?? descriptor
+        guard let dailyButton = detailsDescriptor.dailyButtonField, !dailyButton.isEmpty else {
+            throw PortalError.parse(page: "daily attendance", reason: "button")
         }
-        let dailyPage = try await session.request(PortalRequest.get(link))
+        let detailsState = (try? PageState.extract(from: details.text, pageURL: details.finalURL))
+            ?? state
+        var dailyValues = detailsState.submissionValues()
+        dailyValues[descriptor.sessionField] = sessionName
+        dailyValues[descriptor.courseField] = resolvedCourse.id
+        dailyValues[descriptor.hfSessionField] = sessionName
+        dailyValues[descriptor.hfSectionField] = detailsState.hiddenFields[descriptor.hfSectionField] ?? ""
+        for option in descriptor.monthOptions where option.field != monthField {
+            dailyValues.removeValue(forKey: option.field)
+        }
+        dailyValues[monthField] = "on"
+
+        let daily = try await session.request(
+            PortalRequest.postForm(
+                details.finalURL,
+                fields: PostBack.body(
+                    pageState: detailsState,
+                    values: dailyValues,
+                    submit: (dailyButton, detailsDescriptor.dailyButtonValue)
+                )
+            )
+        )
+
+        // The portal answers with the daily page. If it only redirected there,
+        // follow it once.
+        if !daily.text.contains("cphMain_grdList"),
+           daily.finalURL.path.lowercased().contains("dailyattendance") {
+            let followed = try await session.request(PortalRequest.get(daily.finalURL))
+            return try AttendanceParser.parseDailyPage(
+                html: followed.text,
+                course: resolvedCourse,
+                session: sessionName,
+                month: month.label
+            )
+        }
+
         return try AttendanceParser.parseDailyPage(
-            html: dailyPage.text,
+            html: daily.text,
             course: resolvedCourse,
             session: sessionName,
             month: month.label

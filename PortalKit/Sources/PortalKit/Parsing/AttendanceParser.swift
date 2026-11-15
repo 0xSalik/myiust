@@ -11,6 +11,9 @@ public struct AttendanceFormDescriptor: Sendable {
     public var hfSectionField: String
     /// The month filters with the portal's own labels.
     public var monthOptions: [AttendanceMonthOption]
+    /// The portal's "Daily Attendance" postback button, when the page has one.
+    public var dailyButtonField: String?
+    public var dailyButtonValue: String
 
     public init(
         sessionField: String,
@@ -20,7 +23,9 @@ public struct AttendanceFormDescriptor: Sendable {
         submitValue: String,
         hfSessionField: String,
         hfSectionField: String,
-        monthOptions: [AttendanceMonthOption] = []
+        monthOptions: [AttendanceMonthOption] = [],
+        dailyButtonField: String? = nil,
+        dailyButtonValue: String = "Daily Attendance"
     ) {
         self.sessionField = sessionField
         self.courseField = courseField
@@ -30,6 +35,8 @@ public struct AttendanceFormDescriptor: Sendable {
         self.hfSessionField = hfSessionField
         self.hfSectionField = hfSectionField
         self.monthOptions = monthOptions
+        self.dailyButtonField = dailyButtonField
+        self.dailyButtonValue = dailyButtonValue
     }
 
     /// The month checkbox that matches a label such as "November".
@@ -38,6 +45,12 @@ public struct AttendanceFormDescriptor: Sendable {
         return monthOptions.first { option in
             option.label.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == target
         }
+    }
+
+    /// The month filter for a three letter month such as "NOV".
+    public func monthOption(shortLabel: String) -> AttendanceMonthOption? {
+        let target = shortLabel.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        return monthOptions.first { $0.shortLabel == target }
     }
 }
 
@@ -57,6 +70,10 @@ public enum AttendanceParser {
             DOM.attr($0, "id").lowercased().contains("btngetdetails")
         } ?? DOM.select(document, "input[type=submit]").first
         guard let submit else { return nil }
+        // The portal adds a "Daily Attendance" postback button to the results.
+        let daily = DOM.select(document, "input[type=submit]").first {
+            DOM.attr($0, "id").lowercased().contains("btndailyattendance")
+        }
         return AttendanceFormDescriptor(
             sessionField: DOM.attr(session, "name"),
             courseField: DOM.attr(courses, "name"),
@@ -65,7 +82,9 @@ public enum AttendanceParser {
             submitValue: DOM.attr(submit, "value").isEmpty ? "Get Details" : DOM.attr(submit, "value"),
             hfSessionField: "ctl00$cphMain$hfSession",
             hfSectionField: "ctl00$cphMain$hfSection",
-            monthOptions: monthOptions
+            monthOptions: monthOptions,
+            dailyButtonField: daily.map { DOM.attr($0, "name") },
+            dailyButtonValue: daily.map { DOM.attr($0, "value") }.flatMap { $0.isEmpty ? nil : $0 } ?? "Daily Attendance"
         )
     }
 
@@ -243,11 +262,30 @@ public enum AttendanceParser {
         let resolvedMonth = month ?? hiddenMonth
         let monthNumber = AttendanceMonthOption.monthNumber(for: resolvedMonth)
             ?? (hiddenMonth.isEmpty ? nil : Int(hiddenMonth))
+        let resolvedSession = session ?? hiddenSession
+
+        // The grid prints day numbers only. The session gives the year, so the
+        // weekday can be worked out locally.
+        if let monthNumber {
+            days = days.map { day -> AttendanceDay in
+                let date = AttendanceCalendar.date(
+                    day: day.day,
+                    month: monthNumber,
+                    session: resolvedSession
+                )
+                return AttendanceDay(
+                    day: day.day,
+                    value: day.value,
+                    weekday: date.map { AttendanceCalendar.weekdayName(for: $0) },
+                    date: date
+                )
+            }
+        }
 
         return AttendanceDaily(
             courseId: course?.id ?? hiddenCourse,
             courseName: course?.name ?? "",
-            session: session ?? hiddenSession,
+            session: resolvedSession,
             month: resolvedMonth,
             monthNumber: monthNumber,
             days: days.sorted { $0.day < $1.day },

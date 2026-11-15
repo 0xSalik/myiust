@@ -125,6 +125,32 @@ public struct AttendanceMonthOption: Sendable, Equatable, Hashable, Identifiable
         self.init(label: label, field: field, monthNumber: AttendanceMonthOption.monthNumber(for: label))
     }
 
+    /// The portal's own three letter month, for example "NOV".
+    public init?(shortLabel: String, field: String = "") {
+        let target = shortLabel.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        guard let number = AttendanceMonthOption.monthNumber(for: target) else { return nil }
+        self.init(label: AttendanceMonthOption.fullName(for: number), field: field, monthNumber: number)
+    }
+
+    /// The portal's full month name for a calendar month number.
+    public static func fullName(for number: Int) -> String {
+        switch number {
+        case 1: return "January"
+        case 2: return "February"
+        case 3: return "March"
+        case 4: return "April"
+        case 5: return "May"
+        case 6: return "June"
+        case 7: return "July"
+        case 8: return "August"
+        case 9: return "September"
+        case 10: return "October"
+        case 11: return "November"
+        case 12: return "December"
+        default: return ""
+        }
+    }
+
     public static func monthNumber(for label: String) -> Int? {
         let key = label.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         let months = [
@@ -168,11 +194,65 @@ public struct AttendanceDay: Codable, Sendable, Equatable, Hashable, Identifiabl
     public var value: String
     /// The value as a number when the portal uses a numeric mark.
     public var count: Int?
+    /// The weekday of that date, for example "Monday".
+    public var weekday: String?
+    /// The calendar date, when the session makes it unambiguous.
+    public var date: Date?
 
-    public init(day: Int, value: String) {
+    public init(day: Int, value: String, weekday: String? = nil, date: Date? = nil) {
         self.day = day
         self.value = value
         self.count = Int(value.trimmingCharacters(in: .whitespacesAndNewlines))
+        self.weekday = weekday
+        self.date = date
+    }
+}
+
+/// Turns a portal session and a month into calendar dates.
+///
+/// The portal prints only day numbers in its daily grid, so the year comes from
+/// the session name: an autumn session covers August to December of its year and
+/// January of the next, a spring session covers February to July of its year.
+public enum AttendanceCalendar {
+    public static func year(forMonth monthNumber: Int, session: String) -> Int? {
+        let digits = session.compactMap { $0.isNumber ? $0 : nil }
+        guard digits.count >= 4 else { return nil }
+        let year = Int(String(digits.suffix(4)))
+        guard let year else { return nil }
+        let upper = session.uppercased()
+        if upper.hasPrefix("AUTUMN") {
+            return monthNumber >= 8 ? year : year + 1
+        }
+        if upper.hasPrefix("SPRING") {
+            return monthNumber >= 2 && monthNumber <= 7 ? year : year - 1
+        }
+        return year
+    }
+
+    public static func date(day: Int, month: Int, session: String) -> Date? {
+        guard let year = year(forMonth: month, session: session) else { return nil }
+        var components = DateComponents()
+        components.year = year
+        components.month = month
+        components.day = day
+        components.hour = 12
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Asia/Kolkata") ?? .current
+        return calendar.date(from: components)
+    }
+
+    public static func weekdayName(for date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "EEEE"
+        return formatter.string(from: date)
+    }
+
+    public static func shortDate(for date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "d MMM yyyy"
+        return formatter.string(from: date)
     }
 }
 

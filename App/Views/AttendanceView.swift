@@ -196,12 +196,10 @@ struct AttendanceDetailView: View {
     @Environment(AppModel.self) private var model
     let snapshot: AttendanceSnapshot
 
-    @State private var selectedMonth: AttendanceMonthOption?
-
     var body: some View {
         List {
             Section {
-                HStack(alignment: .firstTextBaseline) {
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
                     Text(String(format: "%.1f%%", snapshot.percentage))
                         .font(.system(.largeTitle, design: .rounded).bold())
                         .monospacedDigit()
@@ -230,16 +228,22 @@ struct AttendanceDetailView: View {
                         .foregroundStyle(.secondary)
                 } else {
                     ForEach(snapshot.months) { month in
-                        LabeledContent(month.month, value: "\(month.attended) attended")
+                        NavigationLink {
+                            AttendanceDailyView(
+                                course: Course(id: snapshot.courseId, name: snapshot.courseName),
+                                session: snapshot.session,
+                                month: monthOption(for: month)
+                            )
+                        } label: {
+                            LabeledContent(month.month, value: "\(month.attended) attended")
+                        }
                     }
                 }
             } header: {
                 Text("By month")
             } footer: {
-                Text("The monthly view shows attended classes only. The portal does not expose held classes per month through this page.")
+                Text("Tap a month to see every class date the portal recorded for it.")
             }
-
-            dailySection
 
             Section {
                 projection
@@ -259,89 +263,15 @@ struct AttendanceDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         .task {
             await model.loadAttendanceMonthsIfNeeded()
-            if selectedMonth == nil {
-                selectedMonth = model.attendanceMonths.first
-            }
         }
     }
 
-    @ViewBuilder
-    private var dailySection: some View {
-        Section {
-            if model.attendanceMonths.isEmpty {
-                Text("Loading the portal's month filters…")
-                    .foregroundStyle(.secondary)
-            } else {
-                Picker("Month", selection: monthBinding) {
-                    ForEach(model.attendanceMonths) { month in
-                        Text(month.label).tag(Optional(month))
-                    }
-                }
-                .disabled(model.isLoadingDaily)
-
-                if model.isLoadingDaily {
-                    ProgressView("Loading the portal's daily grid…")
-                } else if let daily = model.dailyAttendance[snapshot.courseId] {
-                    if daily.days.isEmpty {
-                        Text("The portal recorded no class dates for this course and month.")
-                            .foregroundStyle(.secondary)
-                    } else {
-                        ForEach(daily.days) { day in
-                            LabeledContent(monthName(day.day), value: day.value)
-                        }
-                        if let total = daily.total {
-                            LabeledContent("Total", value: "\(total)")
-                                .fontWeight(.semibold)
-                        }
-                    }
-                } else if let error = model.dailyError {
-                    Label(error, systemImage: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.red)
-                    Button("Try again") {
-                        loadDaily(force: true)
-                    }
-                } else {
-                    Button {
-                        loadDaily(force: false)
-                    } label: {
-                        Label("Show day-by-day attendance", systemImage: "calendar.day.timeline.left")
-                    }
-                }
-            }
-        } header: {
-            Text("Day by day")
-        } footer: {
-            Text("The portal only offers this when a single month is selected. It answers with the class count it recorded for each date and a total for the month.")
+    /// The portal's own month filter for a three letter month such as "NOV".
+    private func monthOption(for month: AttendanceMonth) -> AttendanceMonthOption {
+        if let known = model.attendanceMonths.first(where: { $0.shortLabel == month.month }) {
+            return known
         }
-    }
-
-    private func loadDaily(force: Bool) {
-        guard let month = selectedMonth else { return }
-        Task {
-            await model.loadDailyAttendance(
-                course: Course(id: snapshot.courseId, name: snapshot.courseName),
-                session: snapshot.session,
-                month: month,
-                force: force
-            )
-        }
-    }
-
-    private var monthBinding: Binding<AttendanceMonthOption?> {
-        Binding(
-            get: { selectedMonth },
-            set: { newValue in
-                selectedMonth = newValue
-                guard newValue != nil else { return }
-                model.dailyAttendance[snapshot.courseId] = nil
-                loadDaily(force: true)
-            }
-        )
-    }
-
-    private func monthName(_ day: Int) -> String {
-        let month = selectedMonth?.label ?? ""
-        return month.isEmpty ? "Day \(day)" : "\(day) \(month)"
+        return AttendanceMonthOption(shortLabel: month.month) ?? AttendanceMonthOption(label: month.month, field: "")
     }
 
     @ViewBuilder

@@ -45,6 +45,9 @@ final class NativePageTests: XCTestCase {
         XCTAssertEqual(daily.days.map(\.value), ["2", "1"])
         XCTAssertEqual(daily.days.first?.count, 2)
         XCTAssertEqual(daily.total, 3)
+        // The app works out the weekday from the session's year.
+        XCTAssertEqual(daily.days.map(\.weekday), ["Monday", "Tuesday"])
+        XCTAssertEqual(daily.days.first?.date.map { AttendanceCalendar.shortDate(for: $0) }, "9 Nov 2026")
     }
 
     func testDailyGridUsesHiddenFieldsWhenArgumentsAreMissing() throws {
@@ -55,13 +58,46 @@ final class NativePageTests: XCTestCase {
         XCTAssertEqual(daily.total, 3)
     }
 
-    func testDailyLinkDetection() throws {
-        let html = """
-        <html><body><a href="./Atnd_ViewDailyAttendance?Session=abc&CrsId=1&Section=A&ForTheMonth=11">Daily Attendance</a></body></html>
-        """
-        let link = try XCTUnwrap(AttendanceParser.dailyLink(in: html, pageURL: monthlyURL))
-        XCTAssertEqual(link.absoluteString, "https://studentservice.iust.ac.in/Services/Atnd_ViewDailyAttendance?Session=abc&CrsId=1&Section=A&ForTheMonth=11")
-        XCTAssertNil(AttendanceParser.dailyLink(in: "<html><body>no link</body></html>", pageURL: monthlyURL))
+    func testDailyButtonAppearsAfterGetDetails() throws {
+        // Before "Get Details" the portal has no daily button.
+        let before = try XCTUnwrap(AttendanceParser.formDescriptor(in: Fixtures.text("attendance-monthly")))
+        XCTAssertNil(before.dailyButtonField)
+
+        // After it, the portal adds the button that opens the daily grid.
+        let after = try XCTUnwrap(AttendanceParser.formDescriptor(in: Fixtures.text("attendance-monthly-details")))
+        XCTAssertEqual(after.dailyButtonField, "ctl00$cphMain$btnDailyAttendance")
+        XCTAssertEqual(after.dailyButtonValue, "Daily Attendance")
+    }
+
+    func testMonthDetailsPageShowsTheSelectedMonthOnly() throws {
+        let html = Fixtures.text("attendance-monthly-details")
+        let course = Course(id: "5629", name: "Operating System")
+        let snapshot = try XCTUnwrap(
+            AttendanceParser.parseCoursePage(
+                html: html,
+                course: course,
+                session: "AUTUMN-2026",
+                requiredPercentage: 75
+            )
+        )
+        // With one month checked the portal prints only that month.
+        XCTAssertEqual(snapshot.months.map(\.month), ["NOV"])
+        XCTAssertEqual(snapshot.months.first?.attended, 3)
+        XCTAssertEqual(snapshot.attended, 3)
+        XCTAssertEqual(snapshot.held, 3)
+    }
+
+    func testAttendanceCalendarUsesTheSessionYear() {
+        // AUTUMN-2026 covers August to December 2026 and January 2027.
+        XCTAssertEqual(AttendanceCalendar.year(forMonth: 11, session: "AUTUMN-2026"), 2026)
+        XCTAssertEqual(AttendanceCalendar.year(forMonth: 1, session: "AUTUMN-2026"), 2027)
+        // SPRING-2026 covers February to July 2026.
+        XCTAssertEqual(AttendanceCalendar.year(forMonth: 3, session: "SPRING-2026"), 2026)
+        XCTAssertEqual(AttendanceCalendar.year(forMonth: 8, session: "SPRING-2026"), 2025)
+
+        let date = AttendanceCalendar.date(day: 9, month: 11, session: "AUTUMN-2026")
+        XCTAssertEqual(date.map { AttendanceCalendar.weekdayName(for: $0) }, "Monday")
+        XCTAssertEqual(date.map { AttendanceCalendar.shortDate(for: $0) }, "9 Nov 2026")
     }
 
     // MARK: - Generic native pages

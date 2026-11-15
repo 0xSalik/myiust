@@ -174,7 +174,7 @@ final class PorticoUITests: XCTestCase {
         app.buttons["Cancel"].tap()
     }
 
-    func testDailyAttendanceShowsPerDateCounts() throws {
+    func testTappingAMonthOpensItsDailyAttendance() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-demo"]
         app.launch()
@@ -193,15 +193,22 @@ final class PorticoUITests: XCTestCase {
 
         XCTAssertTrue(app.navigationBars["Operating System"].waitForExistence(timeout: 5))
         for _ in 0..<5 {
-            if app.buttons["Show day-by-day attendance"].exists { break }
+            if app.staticTexts["NOV"].exists { break }
             app.swipeUp()
         }
-        let showDaily = app.buttons["Show day-by-day attendance"]
-        XCTAssertTrue(showDaily.waitForExistence(timeout: 5))
-        showDaily.tap()
+        // Every month opens its own daily view.
+        let november = app.staticTexts["NOV"].firstMatch
+        XCTAssertTrue(november.waitForExistence(timeout: 5))
+        attachScreenshot(app, name: "attendance-months")
+        november.tap()
 
-        XCTAssertTrue(app.staticTexts["Day by day"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Total"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Operating System"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts.containing(
+            NSPredicate(format: "label CONTAINS[c] %@", "Monday")
+        ).firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts.containing(
+            NSPredicate(format: "label CONTAINS[c] %@", "9 Nov 2026")
+        ).firstMatch.waitForExistence(timeout: 5))
         attachScreenshot(app, name: "attendance-daily")
     }
 
