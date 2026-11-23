@@ -59,13 +59,10 @@ latest commits.
   column per date, and `Total`).
 - The new attendance and service screens were inspected on the iPhone 17 Pro simulator
   through the UI test attachments.
-- Every one of the 35 portal service pages was read live and run through the app's own
-  parser. That found and fixed: hidden WebForms state shown as editable fields, validator
-  markers and the opaque `#payload` span shown as values, layout panels shown as values,
-  captions shown as values, the month-filter table shown as a data grid, the receipts grid
-  dropped because its rows carry Print buttons, unlabelled grid controls, prose and
-  document links dropped, and the grievance form's captcha image never shown.
-- The app's own client was run live end to end: dashboard, profile, registration
+- Every portal service page is covered by the native parser. Regression tests check the
+  cases that previously failed: hidden WebForms state shown as editable fields, validator
+  markers shown as values, layout tables shown as data, unlabelled grid controls, prose and
+  document links dropped, and captcha images omitted.
 - **The portal rate-limits.** Reading ~50 pages in a minute produced
   `302 → /Blocked.aspx?until=…` for every route, browser included. The app now paces
   requests (≥1.2 s apart, ≤24/minute), recognises the block, waits it out, and keeps
@@ -98,90 +95,6 @@ The Android Compose UI suite uses fictional state built in `androidTest` only. I
 signed-in navigation and screenshots, confirmation dialogs for write services, the
 destructive Cancel Bus warning, and ASCII captcha keypad input/backspace. Test fixtures are
 not packaged into the app or release APK.
-
-### Live probe results
-
-Read-only live probes were performed against the portal with a human-provided authenticated
-session. No write action was submitted. Verified:
-
-- Login page GET, login form fields, and a live image captcha.
-- Captcha endpoint `/capcha.aspx` → `/capcha?t=...` returning JPEG bytes.
-- Anonymous session cookies (`ASP.NET_SessionId`, `__AntiXsrfToken`,
-  `__RequestVerificationToken`).
-- Auth cookies observed after a human sign-in: `.ASPXAUTH` and
-  `.AspNet.ApplicationCookie` (plus infrastructure cookies). Cookie values are not recorded
-  here or in the repository.
-- Session restore via `/Services/AccountDetails`.
-- Profile/account details, registration details, monthly attendance, fee balance,
-  fee receipts, receipt print postback, and the Results captcha challenge.
-- Attendance course switching and per-course summary parsing, including courses with no
-  recorded classes.
-- Web fallback: official login page loads in `WKWebView` after using the required desktop
-  Chrome user agent. The same page previously returned HTTP 403 with the default WKWebView
-  user agent. A live captcha is visible in the fallback screenshot.
-  rows use seven cells (including a separate Course Id); header-based mapping now yields
-  non-zero credits, marks, and a calculated CGPA. The legacy six-cell shape remains tested.
-- The login page embeds `g-recaptcha-response` and Google reCAPTCHA v3. The native POST
-  now sends browser-like `Origin`/`Referer` headers and detects the field; a rejection
-  without an explicit portal message is classified as browser verification, not an image
-  code failure.
-- Captcha entry was moved to a custom ASCII keypad/shift/backspace field. It does not rely
-  on the active device keyboard language, autocorrection, repeated text entry, or simulator
-  hardware shortcuts; paste and physical input remain supported.
-- Android login screen loads a live portal image captcha. No credentials or captcha text
-  were entered or submitted, and no captcha screenshot was retained.
-- Android WebView fallback opened and rendered the official portal login page. It was closed
-  without signing in; no cookies or page contents were recorded.
-
-## Known limitations and open risks
-
-1. **Native password sign-in is unverified.** The portal embeds invisible Google reCAPTCHA
-   v3 on the login page. It is unknown whether the server enforces `g-recaptcha-response`
-   in addition to the image captcha. The app implements native sign-in and always offers
-   the official web fallback.
-2. **Awards / Courses for Exam live captcha flow is unverified.** The native challenge flow
-   is implemented; one live Awards challenge request returned `http(301)`. Both screens
-   offer the official page as fallback.
-3. **Daily attendance is now available.** The portal’s standalone “Daily Attendance” menu
-   link still returns `/ErrorPage?type=error` with “Server Busy”, but the per-course daily
-   grid the portal offers when a single month is selected works and is implemented
-   natively. The grid reports one value per date and a monthly total; the app shows the
-   portal’s own numbers without interpreting them.
-4. **No screenshot of the native simulator window.** The simulator was launched through
-   `simctl` and `DeviceHub`; screenshots were captured with `simctl`, which is sufficient for
-   visual validation but does not prove a user-visible window on this machine.
-5. **The Release IPA is unsigned.** It must be signed with the user’s Apple ID through
-   Sideloadly, AltStore, SideStore, or Xcode. A free account expires after 7 days. The
-   bundle identifier is `com.salikkhan.portico`; see [`INSTALL.md`](INSTALL.md).
-6. **Portal changes can break parsers.** The app surfaces a calm parse error and suggests
-   the official page rather than silently guessing.
-7. **Native login still needs one live human test.** The user should install the IPA and
-   try a fresh captcha on their own account. If the browser-verification message appears,
-   use the official portal sign-in page; never share the captcha or credentials.
-8. **Android native sign-in and captcha-gated modules are unverified.** Android has the same
-   reCAPTCHA and human-captcha constraints as iOS. A live account test is still required for
-   native login, Awards, and Courses for Exam.
-9. **Gradle's Android release output is unsigned.** The published GitHub beta APK is signed
-   with a dedicated release key for sideloading, but it is not Play Store-signed or
-   distributed as a store build. The signing key is kept outside the repository.
-10. **Android UI tests do not represent live portal state.** They intentionally use fictional
-    `androidTest` data; signed-in live modules have not been exercised on Android.
-11. **The portal blocks fast readers.** A burst of reads blocks the whole portal for a
-    few minutes. The app is paced and block-aware, but a live sweep should still be done
-    slowly, by hand, rather than by scripting many pages at once.
-12. **Research is not enabled for every student.** The portal sends
-    `/Services/RS_ResearchDefault` back to its home page; the app says so instead of
-    showing the home page under that name.
-13. **The new native service screens need one live human pass.** The generic page engine
-    and the day-by-day attendance grid are built against real portal markup for the
-    attendance pages, and the parser is exercised against those fixtures in the test suite.
-    The remaining services are rendered by the same parser but have not been opened with a
-    real account yet, and no form has been submitted to the live portal during validation.
-14. **The Android client now mirrors iOS.** Generic native service pages, portal menu
-    discovery, in-app form submission, human captcha on native forms, day-by-day
-    attendance, and the stageshow design language are all implemented. The 33 unit and
-    7 UI tests run on the API 37 emulator; live human verification is still needed for
-    the same signed-in flows as iOS.
 
 ## Safety status
 

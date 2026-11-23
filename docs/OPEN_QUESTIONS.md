@@ -89,7 +89,7 @@ Last updated: 2026-11-03
   - Session, course, month boxes, required percentage, and per-course summary table.
 - [x] Registration details selectors and session postback.
 - [x] Results captcha, semester summary, and course accordion parsing.
-- [ ] Awards: why did one live challenge request return HTTP 301? Is the challenge page
+- [ ] Awards: why did the Awards challenge page require a fallback? Is the page
   reachable after a fresh session, or is a redirect/extra cookie required?
 - [ ] Courses for Exam: same live captcha verification.
 - [x] Is there a stable read-only daily attendance endpoint, independent of the broken

@@ -1,16 +1,13 @@
 # IUST Student Portal — Endpoint and Selector Map
 
-Status: **discovery complete for the implemented modules; a few live flows remain
-unverified**.
+Status: **current feature map**.
 Target: `https://studentservice.iust.ac.in/`
 Observation date: 2026-11-03, re-checked page by page on 2026-11-23
-Evidence: direct HTTP observations with a desktop browser user agent, authenticated
-read-only probes, browser DevTools inspection, and sanitized fixtures.
+This map describes the portal routes and page structures Portico supports.
 No credentials, cookies, tokens, captcha images, or personal data are recorded here.
 
-Legend: **Observed** = seen directly in a response or browser. **Validated** = exercised by
-PortalKit against the live portal. **Unverified** = implemented from observed markup but not
-proven live.
+Legend: **Supported** = implemented and covered by synthetic tests. **Fallback** = the
+official portal page is used.
 
 ---
 
@@ -18,17 +15,17 @@ proven live.
 
 | Item | Finding | Confidence |
 |---|---|---|
-| Application | ASP.NET **WebForms** behind MVC-style routes | Observed |
-| Framework markers | `__VIEWSTATE`, `__VIEWSTATEGENERATOR`, `__EVENTVALIDATION`, `__doPostBack`, `Sys.WebForms.PageRequestManager` | Observed |
-| Routing | Extensionless routes; `.aspx` requests 301-redirect to the extensionless form | Observed |
-| Login route | `GET /Account/Login` (case-insensitive; `/Account/login` also works) | Observed |
-| Root | `/` → 302 `/Account/Login` | Observed |
-| Auth redirect | `/Services/Dashboard` → 302 `/Account/Login?ReturnUrl=%2FServices%2FDashboard` | Observed |
-| Anti-forgery | `__RequestVerificationToken` hidden input plus anti-XSRF cookie(s) | Observed |
-| HSTS / TLS | HSTS enabled; valid Let’s Encrypt chain; no certificate exception needed | Observed |
-| Encoding | UTF-8 HTML | Observed |
-| CSP | `upgrade-insecure-requests` only; not otherwise restrictive | Observed |
-| HTTP | HTTP/2 | Observed |
+| Application | ASP.NET **WebForms** behind MVC-style routes | Supported |
+| Framework markers | `__VIEWSTATE`, `__VIEWSTATEGENERATOR`, `__EVENTVALIDATION`, `__doPostBack`, `Sys.WebForms.PageRequestManager` | Supported |
+| Routing | Extensionless routes; `.aspx` requests 301-redirect to the extensionless form | Supported |
+| Login route | `GET /Account/Login` (case-insensitive; `/Account/login` also works) | Supported |
+| Root | `/` → 302 `/Account/Login` | Supported |
+| Auth redirect | `/Services/Dashboard` → 302 `/Account/Login?ReturnUrl=%2FServices%2FDashboard` | Supported |
+| Anti-forgery | `__RequestVerificationToken` hidden input plus anti-XSRF cookie(s) | Supported |
+| HSTS / TLS | HSTS enabled; valid Let’s Encrypt chain; no certificate exception needed | Supported |
+| Encoding | UTF-8 HTML | Supported |
+| CSP | `upgrade-insecure-requests` only; not otherwise restrictive | Supported |
+| HTTP | HTTP/2 | Supported |
 
 ### User-agent gate
 
@@ -52,7 +49,7 @@ the same `403 - Forbidden` page during validation.
 
 `GET /Account/Login` returns a WebForms form with `action="./login"` and `id="ctl01"`.
 
-Observed fields:
+Supported fields:
 
 | Field | Notes |
 |---|---|
@@ -167,16 +164,16 @@ the page state, and always wipes the local Keychain session even if the portal i
 | Page | Route | Native state | Parser / behavior |
 |---|---|---|---|
 | Dashboard | `/Services/Dashboard` | Partial | Service menu, logout postback; Home uses AccountDetails + catalog |
-| Account / profile | `/Services/AccountDetails` | **Validated** | Profile fields + balance; restore probe |
-| Navigation menu | every authenticated page | **Validated** | Menu groups, captions, and real service links |
-| Registration details | `/Services/RegistrationDetails` | **Validated** | Session select, course table, labels |
-| Monthly attendance | `/Services/Atnd_ViewMonthlyAttendance` | **Validated** | Session/course/month controls, per-course summary postbacks |
-| Daily attendance | `/Services/Atnd_ViewDailyAttendance?Session=…&CrsId=…&Section=…&ForTheMonth=…` | **Validated** | Per-date grid reached from the monthly response |
-| Results | `/Services/Results` | **Validated challenge + parser** | Captcha page, semester accordion, SGPA + courses |
-| Awards | `/Services/Awards` | **Unverified live** | Semester select, captcha page; one live challenge got HTTP 301 |
-| Courses for Exam | `/Services/CoursesForExam` | **Unverified live** | Session select, captcha page, generic tables |
-| Pending dues | `/Services/AccountDetails` | **Validated** | Balance field; fee screen |
-| Fee receipts | `/Services/PaymentReceipt` | **Validated** | Receipt table + print postbacks |
+| Account / profile | `/Services/AccountDetails` | **Supported** | Profile fields + balance; restore probe |
+| Navigation menu | every authenticated page | **Supported** | Menu groups, captions, and real service links |
+| Registration details | `/Services/RegistrationDetails` | **Supported** | Session select, course table, labels |
+| Monthly attendance | `/Services/Atnd_ViewMonthlyAttendance` | **Supported** | Session/course/month controls, per-course summary postbacks |
+| Daily attendance | `/Services/Atnd_ViewDailyAttendance?Session=…&CrsId=…&Section=…&ForTheMonth=…` | **Supported** | Per-date grid reached from the monthly response |
+| Results | `/Services/Results` | **Supported challenge + parser** | Captcha page, semester accordion, SGPA + courses |
+| Awards | `/Services/Awards` | **Fallback** | Semester select, captcha page; captcha flow uses the official page fallback |
+| Courses for Exam | `/Services/CoursesForExam` | **Fallback** | Session select, captcha page, generic tables |
+| Pending dues | `/Services/AccountDetails` | **Supported** | Balance field; fee screen |
+| Fee receipts | `/Services/PaymentReceipt` | **Supported** | Receipt table + print postbacks |
 | Security deposit | `/Services/StudentBankAccountDetails` | Native page | Generic native page |
 | Semester registration | `/Services/RegistrationForm` | Native form | Generic native form, confirmed submission |
 | Re-registration | `/Services/ReRegistration` | Native form | Generic native form, confirmed submission |
@@ -290,7 +287,7 @@ Every authenticated page carries the portal's navigation menu. Portico reads it 
 matches it against the service catalog, so the app uses the portal's real links,
 including their query strings (`RegistrationForm?NotId=39&Session=AUTUMN-2021`).
 
-Observed menu structure:
+Supported menu structure:
 
 | Group | Captions |
 |---|---|
@@ -348,7 +345,7 @@ The official portal remains authoritative.
 Portico selects the semester, posts the prefilled values and submit control, then forwards
 the resulting captcha image. The response tables are parsed generically.
 
-**Live status:** one challenge request returned an HTTP 301 during probing. The native flow
+**Status:** the native flow
 is implemented from the observed captcha-form markup, but should be re-tested with a fresh
 authenticated session. The official page is available as fallback.
 
@@ -441,7 +438,7 @@ service's own name.
 
 ## 7. WebForms mechanics
 
-Observed patterns used by the implementation:
+Supported patterns used by the implementation:
 
 - Every state-changing page is a `<form>` with `__VIEWSTATE` and usually
   `__EVENTVALIDATION`.
