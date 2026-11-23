@@ -12,10 +12,7 @@ import org.junit.Test
  * responses. The same cases are covered in the iOS app's PortalKit tests.
  */
 class ServicePageParserTests {
-    private fun fixture(name: String): String =
-        checkNotNull(javaClass.classLoader?.getResourceAsStream("fixtures/$name")) {
-            "Missing fixture $name"
-        }.bufferedReader().use { it.readText() }
+    private fun fixture(name: String): String = SyntheticHtml.text(name)
 
     private val pageURL = "https://studentservice.iust.ac.in/Services/X"
 

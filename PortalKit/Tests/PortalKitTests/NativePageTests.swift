@@ -10,7 +10,7 @@ final class NativePageTests: XCTestCase {
     // MARK: - Daily attendance
 
     func testMonthlyFormExposesMonthLabels() throws {
-        let html = Fixtures.text("attendance-monthly")
+        let html = SyntheticHTML.text("attendance-monthly")
         let descriptor = try XCTUnwrap(AttendanceParser.formDescriptor(in: html))
         XCTAssertEqual(descriptor.sessionField, "ctl00$cphMain$dlSession")
         XCTAssertEqual(descriptor.courseField, "ctl00$cphMain$dlCourses")
@@ -31,7 +31,7 @@ final class NativePageTests: XCTestCase {
 
     func testDailyGridParsing() throws {
         let daily = try AttendanceParser.parseDailyPage(
-            html: Fixtures.text("attendance-daily"),
+            html: SyntheticHTML.text("attendance-daily"),
             course: Course(id: "5629", name: "Operating System"),
             session: "AUTUMN-2026",
             month: "November"
@@ -51,7 +51,7 @@ final class NativePageTests: XCTestCase {
     }
 
     func testDailyGridUsesHiddenFieldsWhenArgumentsAreMissing() throws {
-        let daily = try AttendanceParser.parseDailyPage(html: Fixtures.text("attendance-daily"))
+        let daily = try AttendanceParser.parseDailyPage(html: SyntheticHTML.text("attendance-daily"))
         XCTAssertEqual(daily.session, "AUTUMN-2026")
         XCTAssertEqual(daily.courseId, "5629")
         XCTAssertEqual(daily.monthNumber, 11)
@@ -60,17 +60,17 @@ final class NativePageTests: XCTestCase {
 
     func testDailyButtonAppearsAfterGetDetails() throws {
         // Before "Get Details" the portal has no daily button.
-        let before = try XCTUnwrap(AttendanceParser.formDescriptor(in: Fixtures.text("attendance-monthly")))
+        let before = try XCTUnwrap(AttendanceParser.formDescriptor(in: SyntheticHTML.text("attendance-monthly")))
         XCTAssertNil(before.dailyButtonField)
 
         // After it, the portal adds the button that opens the daily grid.
-        let after = try XCTUnwrap(AttendanceParser.formDescriptor(in: Fixtures.text("attendance-monthly-details")))
+        let after = try XCTUnwrap(AttendanceParser.formDescriptor(in: SyntheticHTML.text("attendance-monthly-details")))
         XCTAssertEqual(after.dailyButtonField, "ctl00$cphMain$btnDailyAttendance")
         XCTAssertEqual(after.dailyButtonValue, "Daily Attendance")
     }
 
     func testMonthDetailsPageShowsTheSelectedMonthOnly() throws {
-        let html = Fixtures.text("attendance-monthly-details")
+        let html = SyntheticHTML.text("attendance-monthly-details")
         let course = Course(id: "5629", name: "Operating System")
         let snapshot = try XCTUnwrap(
             AttendanceParser.parseCoursePage(
@@ -104,7 +104,7 @@ final class NativePageTests: XCTestCase {
 
     func testGenericPageParsing() throws {
         let page = PortalPageParser.parse(
-            html: Fixtures.text("attendance-monthly"),
+            html: SyntheticHTML.text("attendance-monthly"),
             route: "/Services/Atnd_ViewMonthlyAttendance",
             pageURL: monthlyURL
         )
@@ -138,7 +138,7 @@ final class NativePageTests: XCTestCase {
 
     func testGenericPageSubmissionValues() throws {
         let page = PortalPageParser.parse(
-            html: Fixtures.text("attendance-monthly"),
+            html: SyntheticHTML.text("attendance-monthly"),
             route: "/Services/Atnd_ViewMonthlyAttendance",
             pageURL: monthlyURL
         )
@@ -155,7 +155,7 @@ final class NativePageTests: XCTestCase {
 
     func testGenericPageParsesTheDailyGrid() throws {
         let page = PortalPageParser.parse(
-            html: Fixtures.text("attendance-daily"),
+            html: SyntheticHTML.text("attendance-daily"),
             route: "/Services/Atnd_ViewDailyAttendance",
             pageURL: dailyURL
         )

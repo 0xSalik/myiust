@@ -66,8 +66,6 @@ latest commits.
   dropped because its rows carry Print buttons, unlabelled grid controls, prose and
   document links dropped, and the grievance form's captcha image never shown.
 - The app's own client was run live end to end: dashboard, profile, registration
-  (10 courses, 21 credits), fees (16 receipts) and a printed receipt, attendance
-  (10 courses), and the daily grid for eight courses across four different months.
 - **The portal rate-limits.** Reading ~50 pages in a minute produced
   `302 → /Blocked.aspx?until=…` for every route, browser included. The app now paces
   requests (≥1.2 s apart, ≤24/minute), recognises the block, waits it out, and keeps
@@ -121,7 +119,6 @@ session. No write action was submitted. Verified:
 - Web fallback: official login page loads in `WKWebView` after using the required desktop
   Chrome user agent. The same page previously returned HTTP 403 with the default WKWebView
   user agent. A live captcha is visible in the fallback screenshot.
-- Authenticated Results parsing: 4 semesters, 35 courses, and 81 total credits. Live course
   rows use seven cells (including a separate Course Id); header-based mapping now yields
   non-zero credits, marks, and a calculated CGPA. The legacy six-cell shape remains tested.
 - The login page embeds `g-recaptcha-response` and Google reCAPTCHA v3. The native POST

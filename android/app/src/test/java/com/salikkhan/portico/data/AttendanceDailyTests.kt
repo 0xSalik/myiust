@@ -8,14 +8,11 @@ import org.junit.Test
 
 /** Tests for the daily attendance grid and the portal's navigation menu. */
 class AttendanceDailyTests {
-    private fun fixture(name: String): String =
-        checkNotNull(javaClass.classLoader?.getResourceAsStream("fixtures/$name")) {
-            "Missing fixture $name"
-        }.bufferedReader().use { it.readText() }
+    private fun fixture(name: String): String = SyntheticHtml.text(name)
 
     @Test
     fun monthOptionsCarryThePortalsLabels() {
-        val descriptor = AttendanceParser.formDescriptor(fixture("attendance-monthly.html"))
+        val descriptor = AttendanceParser.formDescriptor(SyntheticHtml.text("attendance-monthly.html"))
         assertNotNull(descriptor)
         assertEquals(6, descriptor!!.monthOptions.size)
         assertEquals(
@@ -31,10 +28,10 @@ class AttendanceDailyTests {
 
     @Test
     fun dailyButtonAppearsAfterGetDetails() {
-        val before = AttendanceParser.formDescriptor(fixture("attendance-monthly.html"))
+        val before = AttendanceParser.formDescriptor(SyntheticHtml.text("attendance-monthly.html"))
         assertNull(before!!.dailyButtonField)
 
-        val after = AttendanceParser.formDescriptor(fixture("attendance-monthly-details.html"))
+        val after = AttendanceParser.formDescriptor(SyntheticHtml.text("attendance-monthly-details.html"))
         assertEquals("ctl00\$cphMain\$btnDailyAttendance", after!!.dailyButtonField)
         assertEquals("Daily Attendance", after.dailyButtonValue)
     }
@@ -42,7 +39,7 @@ class AttendanceDailyTests {
     @Test
     fun dailyGridHasDatesAndWeekdays() {
         val daily = AttendanceParser.parseDailyPage(
-            html = fixture("attendance-daily.html"),
+            html = SyntheticHtml.text("attendance-daily.html"),
             course = Course("5629", "Operating System"),
             session = "AUTUMN-2026",
             month = "November",
@@ -61,7 +58,7 @@ class AttendanceDailyTests {
 
     @Test
     fun dailyGridReadsHiddenFieldsWhenArgumentsAreMissing() {
-        val daily = AttendanceParser.parseDailyPage(fixture("attendance-daily.html"))
+        val daily = AttendanceParser.parseDailyPage(SyntheticHtml.text("attendance-daily.html"))
         assertEquals("AUTUMN-2026", daily.session)
         assertEquals("5629", daily.courseId)
         assertEquals(11, daily.monthNumber)
@@ -81,7 +78,7 @@ class AttendanceDailyTests {
     @Test
     fun monthlyDetailsPageShowsOnlyTheSelectedMonth() {
         val snapshot = AttendanceParser.parseCoursePage(
-            html = fixture("attendance-monthly-details.html"),
+            html = SyntheticHtml.text("attendance-monthly-details.html"),
             course = Course("5629", "Operating System"),
             session = "AUTUMN-2026",
             requiredPercentage = 75.0,
@@ -95,7 +92,7 @@ class AttendanceDailyTests {
 
     @Test
     fun portalMenuIsReadFromAnyAuthenticatedPage() {
-        val items = PortalMenuParser.items(fixture("service-account-details.html"))
+        val items = PortalMenuParser.items(SyntheticHtml.text("service-account-details.html"))
         assertTrue(items.isNotEmpty())
         fun href(title: String) = items.firstOrNull { it.title.equals(title, ignoreCase = true) }?.href
         assertEquals("TransportCancelForm", href("Cancel Bus"))
@@ -109,7 +106,7 @@ class AttendanceDailyTests {
 
     @Test
     fun catalogUsesLiveRoutesAndKeepsDestructiveServicesOnThePortal() {
-        val menu = PortalMenuParser.items(fixture("service-account-details.html"))
+        val menu = PortalMenuParser.items(SyntheticHtml.text("service-account-details.html"))
         val services = ServiceCatalog.resolved(menu, "https://studentservice.iust.ac.in/Services/")
         val registration = services.first { it.title == "Semester Registration" }
         assertTrue(registration.liveRoute!!.contains("RegistrationForm"))

@@ -8,16 +8,13 @@ import org.junit.Test
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 class ParserTests {
-    private fun fixture(name: String): String =
-        checkNotNull(javaClass.classLoader?.getResourceAsStream("fixtures/$name")) {
-            "Missing fixture $name"
-        }.bufferedReader().use { it.readText() }
+    private fun fixture(name: String): String = SyntheticHtml.text(name)
 
     private val portal = "https://studentservice.iust.ac.in"
 
     @Test
     fun loginParserReadsFieldsCaptchaAndBrowserVerification() {
-        val page = LoginParser.parse(fixture("login.html"), "$portal/Account/Login")
+        val page = LoginParser.parse(SyntheticHtml.text("login.html"), "$portal/Account/Login")
 
         assertEquals("ctl00\$MainContent\$RegistrationNumber", page.registrationFieldName)
         assertEquals("ctl00\$MainContent\$Password", page.passwordFieldName)
@@ -48,7 +45,7 @@ class ParserTests {
 
     @Test
     fun profileAndBalanceParse() {
-        val html = fixture("account-details.html")
+        val html = SyntheticHtml.text("account-details.html")
         val profile = ProfileParser.parse(html)
         assertEquals("Sample Student", profile.name)
         assertEquals("SAMPLE-REG-0002", profile.registrationNumber)
@@ -59,7 +56,7 @@ class ParserTests {
 
     @Test
     fun registrationReadsSessionAndCourses() {
-        val html = fixture("registration.html")
+        val html = SyntheticHtml.text("registration.html")
         assertEquals(listOf("AUTUMN-2026", "SPRING-2026"), RegistrationParser.sessions(html))
         assertEquals("AUTUMN-2026", RegistrationParser.selectedSession(html))
 
@@ -73,7 +70,7 @@ class ParserTests {
 
     @Test
     fun attendanceSetupAndCoursePageParse() {
-        val setup = fixture("attendance-setup.html")
+        val setup = SyntheticHtml.text("attendance-setup.html")
         val descriptor = AttendanceParser.formDescriptor(setup)
         assertNotNull(descriptor)
         assertEquals("ctl00\$cphMain\$dlCourses", descriptor!!.courseField)
@@ -82,7 +79,7 @@ class ParserTests {
         assertEquals(75.0, AttendanceParser.requiredPercentage(setup), 0.001)
 
         val course = AttendanceParser.parseCoursePage(
-            fixture("attendance-course.html"),
+            SyntheticHtml.text("attendance-course.html"),
             Course("1001", "Operating System"),
             "AUTUMN-2026",
             75.0,
@@ -108,7 +105,7 @@ class ParserTests {
 
     @Test
     fun resultsParserKeepsCreditsMarksAndComponents() {
-        val snapshot = ResultsParser.parse(fixture("results.html"))
+        val snapshot = ResultsParser.parse(SyntheticHtml.text("results.html"))
 
         assertEquals(2, snapshot.semesters.size)
         assertEquals(4, snapshot.semesters.sumOf { it.courses.size })
@@ -126,14 +123,14 @@ class ParserTests {
 
     @Test
     fun feesAndReceiptParse() {
-        val statement = FeesParser.parseStatement(fixture("payment-receipt.html"), "No Dues Pending")
+        val statement = FeesParser.parseStatement(SyntheticHtml.text("payment-receipt.html"), "No Dues Pending")
         assertEquals(3, statement.receipts.size)
         assertEquals(42550.0, statement.receipts.sumOf { it.amount }, 0.001)
         assertTrue(statement.isClear)
         assertTrue(statement.receipts.all { it.printFieldName != null })
 
-        val detail = FeesParser.parseReceiptDetail(fixture("receipt-print.html"))
-        assertEquals("SAMPLE-RCPT-001", detail.receiptNumber)
+        val detail = FeesParser.parseReceiptDetail(SyntheticHtml.text("receipt-print.html"))
+        assertEquals("100001", detail.receiptNumber)
         assertEquals("Sample Student", detail.name)
         assertEquals("100", detail.depositedAmount)
         assertEquals("SAMPLE-ACCOUNT-0001", detail.accountNumber)
@@ -142,7 +139,7 @@ class ParserTests {
     @Test
     fun captchaFormKeepsPublicPrefilledValues() {
         val form = CaptchaFormParser.parse(
-            fixture("captcha-form.html"),
+            SyntheticHtml.text("captcha-form.html"),
             "$portal/Services/Awards",
             "Awards · Semester 5",
         )

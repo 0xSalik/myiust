@@ -316,7 +316,6 @@ Any portal page can be rendered natively:
   browser would send, so a read-only filter and a confirmed form submission both work.
 - A page with a file input is not submitted by the app; it points at the official page.
 
-
 ### 6.7 Results
 
 `GET /Services/Results` returns a captcha form. After a human code is submitted, the result
@@ -331,7 +330,6 @@ page contains semester accordion tables:
 - Course fields: id/code, title, credits, grade, marks, and grade components. Portico maps
   columns by header name and shifts for the legacy six-cell shape, so credits are never
   read from the course-name column.
-- A live authenticated page parsed as 4 semesters, 35 courses, and 81 total credits; the
   calculated CGPA uses those real credits and grade points.
 
 The portal publishes **SGPA only**. Portico calculates a credit-weighted CGPA from course

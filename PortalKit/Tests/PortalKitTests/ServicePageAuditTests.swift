@@ -8,7 +8,7 @@ final class ServicePageAuditTests: XCTestCase {
 
     private func page(_ fixture: String) -> PortalPage {
         PortalPageParser.parse(
-            html: Fixtures.text(fixture),
+            html: SyntheticHTML.text(fixture),
             route: "/Services/\(fixture)",
             pageURL: base
         )

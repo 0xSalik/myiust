@@ -4,7 +4,7 @@ import XCTest
 final class ParserTests: XCTestCase {
     func testLoginParser() throws {
         let url = URL(string: "https://studentservice.iust.ac.in/Account/Login")!
-        let page = try LoginParser.parse(html: Fixtures.text("login"), pageURL: url)
+        let page = try LoginParser.parse(html: SyntheticHTML.text("login"), pageURL: url)
         XCTAssertEqual(page.registrationFieldName, "ctl00$MainContent$RegistrationNumber")
         XCTAssertEqual(page.passwordFieldName, "ctl00$MainContent$Password")
         XCTAssertEqual(page.captchaFieldName, "ctl00$MainContent$Capcha")
@@ -18,15 +18,15 @@ final class ParserTests: XCTestCase {
     }
 
     func testProfileAndRegistration() throws {
-        let profile = try ProfileParser.parse(html: Fixtures.text("account-details"))
+        let profile = try ProfileParser.parse(html: SyntheticHTML.text("account-details"))
         XCTAssertEqual(profile.name, "Sample Student")
         XCTAssertEqual(profile.parentage, "Sample Parent")
         XCTAssertEqual(profile.registrationNumber, "SAMPLE-REG-0002")
         XCTAssertEqual(profile.programme, "SAMPLE PROGRAMME")
         XCTAssertEqual(profile.semester, "5")
-        XCTAssertEqual(ProfileParser.balance(html: Fixtures.text("account-details")), "No Dues Pending")
+        XCTAssertEqual(ProfileParser.balance(html: SyntheticHTML.text("account-details")), "No Dues Pending")
 
-        let registration = try RegistrationParser.parse(html: Fixtures.text("registration"))
+        let registration = try RegistrationParser.parse(html: SyntheticHTML.text("registration"))
         XCTAssertEqual(registration.session, "AUTUMN-2026")
         XCTAssertEqual(registration.rollNumber, "SAMPLE-ROLL-02")
         XCTAssertEqual(registration.batch, "2024")
@@ -37,7 +37,7 @@ final class ParserTests: XCTestCase {
     }
 
     func testAttendanceForm() throws {
-        let html = Fixtures.text("attendance-setup")
+        let html = SyntheticHTML.text("attendance-setup")
         XCTAssertEqual(AttendanceParser.sessions(in: html), ["AUTUMN-2026", "SPRING-2026"])
         XCTAssertEqual(AttendanceParser.selectedSession(in: html), "AUTUMN-2026")
         XCTAssertEqual(AttendanceParser.courses(in: html).map(\.id), ["1001", "1002", "1003"])
@@ -54,7 +54,7 @@ final class ParserTests: XCTestCase {
         let course = Course(id: "1001", name: "Operating System")
         let snapshot = try XCTUnwrap(
             AttendanceParser.parseCoursePage(
-                html: Fixtures.text("attendance-course"),
+                html: SyntheticHTML.text("attendance-course"),
                 course: course,
                 session: "AUTUMN-2026",
                 requiredPercentage: 75
@@ -71,7 +71,7 @@ final class ParserTests: XCTestCase {
     }
 
     func testResults() throws {
-        let snapshot = try ResultsParser.parse(html: Fixtures.text("results"))
+        let snapshot = try ResultsParser.parse(html: SyntheticHTML.text("results"))
         XCTAssertEqual(snapshot.semesters.count, 2)
         XCTAssertEqual(snapshot.semesters[0].number, 1)
         XCTAssertEqual(snapshot.semesters[0].session, "AUTUMN-2024")
@@ -90,18 +90,18 @@ final class ParserTests: XCTestCase {
 
     func testFees() throws {
         let statement = try FeesParser.parseStatement(
-            html: Fixtures.text("payment-receipt"),
+            html: SyntheticHTML.text("payment-receipt"),
             balanceText: "No Dues Pending"
         )
         XCTAssertTrue(statement.isClear)
         XCTAssertEqual(statement.receipts.count, 3)
-        XCTAssertEqual(statement.receipts[0].receiptNumber, "SAMPLE-RCPT-001")
+        XCTAssertEqual(statement.receipts[0].receiptNumber, "100001")
         XCTAssertEqual(statement.receipts[0].amount, 31_000)
         XCTAssertEqual(statement.receipts[0].printFieldName, "ctl00$cphMain$grdPayment$ctl02$btnPrintReciept")
         XCTAssertEqual(statement.totalPaid, 42_550)
 
-        let detail = try FeesParser.parseReceiptDetail(html: Fixtures.text("receipt-print"))
-        XCTAssertEqual(detail.receiptNumber, "SAMPLE-RCPT-001")
+        let detail = try FeesParser.parseReceiptDetail(html: SyntheticHTML.text("receipt-print"))
+        XCTAssertEqual(detail.receiptNumber, "100001")
         XCTAssertEqual(detail.registrationNumber, "SAMPLE-REG-0002")
         XCTAssertEqual(detail.accountNumber, "SAMPLE-ACCOUNT-0001")
         XCTAssertEqual(detail.paymentMode, "ONLINE")
@@ -110,7 +110,7 @@ final class ParserTests: XCTestCase {
 
     func testCaptchaForm() throws {
         let url = URL(string: "https://studentservice.iust.ac.in/Services/Awards")!
-        let form = try CaptchaFormParser.parse(html: Fixtures.text("captcha-form"), pageURL: url)
+        let form = try CaptchaFormParser.parse(html: SyntheticHTML.text("captcha-form"), pageURL: url)
         XCTAssertEqual(form.fieldName, "ctl00$cphMain$Capcha")
         XCTAssertEqual(form.submitName, "ctl00$cphMain$btnCapcha")
         XCTAssertEqual(form.imageURL.absoluteString, "https://studentservice.iust.ac.in/capcha.aspx")
@@ -119,7 +119,7 @@ final class ParserTests: XCTestCase {
 
     func testPageStateAndPostBack() throws {
         let state = try PageState.extract(
-            from: Fixtures.text("attendance-setup"),
+            from: SyntheticHTML.text("attendance-setup"),
             pageURL: URL(string: "https://studentservice.iust.ac.in/Services/Atnd_ViewMonthlyAttendance")!
         )
         XCTAssertEqual(state.hiddenFields["__VIEWSTATE"], "FAKE-VIEWSTATE-ATTENDANCE")
@@ -140,7 +140,7 @@ final class ParserTests: XCTestCase {
     }
 
     func testAjaxDelta() throws {
-        let delta = try AjaxDelta.parse(Fixtures.text("ajax-delta", extension: "txt"))
+        let delta = try AjaxDelta.parse(SyntheticHTML.text("ajax-delta.txt"))
         XCTAssertEqual(delta.segments.count, 5)
         XCTAssertTrue(delta.version4)
         XCTAssertEqual(delta.updatePanels.first?.id, "demoPanel")
@@ -187,7 +187,7 @@ final class ParserTests: XCTestCase {
             statusCode: 200,
             finalURL: loginURL,
             headers: [:],
-            text: Fixtures.text("login"),
+            text: SyntheticHTML.text("login"),
             setCookieHeaders: []
         )
         XCTAssertThrowsError(try ResponseClassifier.classify(response)) { error in
@@ -256,21 +256,5 @@ final class ParserTests: XCTestCase {
         let results = try await client.results(code: "DEMO", challenge: DemoData.captchaChallenge(purpose: .results))
         XCTAssertEqual(results.semesters.count, 4)
         XCTAssertNotNil(results.calculatedCGPA)
-    }
-}
-
-enum Fixtures {
-    static var directory: URL {
-        URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .appendingPathComponent("synthetic test HTML")
-    }
-
-    static func text(_ name: String, extension ext: String = "html") -> String {
-        let url = directory.appendingPathComponent(name).appendingPathExtension(ext)
-        return (try? String(contentsOf: url, encoding: .utf8)) ?? ""
     }
 }

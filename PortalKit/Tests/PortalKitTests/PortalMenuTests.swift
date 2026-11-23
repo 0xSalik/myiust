@@ -4,7 +4,7 @@ import XCTest
 /// The portal's own navigation menu tells the app the real address of every
 /// service, including the query strings the portal uses.
 final class PortalMenuTests: XCTestCase {
-    private let html = Fixtures.text("attendance-daily")
+    private let html = SyntheticHTML.text("attendance-daily")
     private let baseURL = URL(string: "https://studentservice.iust.ac.in/Services/")!
 
     func testMenuItemsAreFound() {
