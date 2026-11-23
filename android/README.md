@@ -71,7 +71,7 @@ Release asset verification:
 - APK SHA-256: `c6ed2bd7e0952645b288b5c5bc461ecca7f1e3f895d81fef6ae3f75ea59fbd9b`
 - Signing certificate SHA-256: `9cf092e6689d260126170f6b57d60f8f06add36101b5eef69f9f75cff0f7cf9e`
 - Package: `com.salikkhan.portico`
-- Version: 0.0.2 (versionCode 2)
+- Version: 1.1.0 (versionCode 2)
 
 ## What is native
 
@@ -141,7 +141,7 @@ Validated on **2026-11-23** with Android Studio's JBR 25 on the
 | Compose UI tests | `:app:connectedDebugAndroidTest` — 7 tests, 0 failures |
 | Lint | `:app:lintDebug` — 0 errors, 5 warnings (4 dependency-update notices, 1 adaptive-icon folder notice) |
 | Runtime | Debug APK installs and launches; live login captcha renders; WebView fallback renders the official login page |
-| Signed beta APK | `apksigner verify` passes; downloaded release asset installs and launches on API 37 (versionCode 2, versionName 0.0.2) |
+| Signed beta APK | `apksigner verify` passes; downloaded release asset installs and launches on API 37 (versionCode 2, versionName 1.1.0) |
 | Release fixture scan | No `Preview Student`, `PREVIEW-`, `preview-screens`, `PorticoUiTest`, or `PreviewFixtures` strings in the release APK |
 
 The unit tests use sanitized HTML fixtures copied from `synthetic test HTML/` and

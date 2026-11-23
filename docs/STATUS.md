@@ -49,7 +49,7 @@ latest commits.
   strings.
 - The unsigned release APK was signed with a dedicated release key, verified with
   `apksigner`, downloaded back from the GitHub release asset, and installed and launched
-  on the API 37 emulator as version 0.0.2 (versionCode 2).
+  on the API 37 emulator as version 1.1.0 (versionCode 2).
 - The iOS app now renders every portal service natively. `PortalPageParser` reads a page's
   values, grids, and controls; `PortalMenuParser` reads the portal's own navigation menu
   so the app uses the portal's real service links.
