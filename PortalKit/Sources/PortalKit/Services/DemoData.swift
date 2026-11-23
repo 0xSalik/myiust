@@ -34,16 +34,16 @@ public enum DemoData {
 
     public static let attendance: AttendanceOverview = {
         let rows: [(String, Int, Int, [Int])] = [
-            ("Arabic Communication Skills", 14, 20, [0, 2, 3, 5, 2, 2]),
-            ("Operating System", 18, 21, [0, 3, 4, 5, 4, 2]),
-            ("Computer Networks", 15, 21, [0, 3, 3, 4, 3, 2]),
-            ("Python Programming", 20, 22, [0, 4, 4, 5, 5, 2]),
-            ("Microprocessors, Peripherals and Interfacing", 12, 18, [0, 2, 3, 3, 2, 2]),
-            ("Probability and Statistics", 19, 21, [0, 3, 4, 5, 5, 2]),
-            ("Operating System Lab", 9, 10, [0, 2, 2, 2, 2, 1]),
-            ("Computer Networks Lab", 8, 10, [0, 2, 2, 2, 1, 1]),
-            ("Python Programming Lab", 10, 10, [0, 2, 2, 2, 2, 2]),
-            ("Microprocessors, Peripherals and Interfacing Lab", 7, 10, [0, 1, 2, 2, 1, 1])
+            ("Arabic Communication Skills", 7, 10, [0, 3, 0, 4, 0, 0]),
+            ("Operating System", 8, 10, [0, 0, 4, 0, 4, 0]),
+            ("Computer Networks", 9, 10, [0, 0, 0, 4, 0, 5]),
+            ("Python Programming", 6, 10, [3, 0, 0, 0, 3, 0]),
+            ("Microprocessors, Peripherals and Interfacing", 7, 10, [0, 4, 0, 0, 0, 3]),
+            ("Probability and Statistics", 8, 10, [4, 0, 4, 0, 0, 0]),
+            ("Operating System Lab", 9, 10, [0, 4, 0, 5, 0, 0]),
+            ("Computer Networks Lab", 6, 10, [0, 0, 3, 0, 3, 0]),
+            ("Python Programming Lab", 7, 10, [0, 0, 0, 3, 0, 4]),
+            ("Microprocessors, Peripherals and Interfacing Lab", 8, 10, [4, 0, 0, 0, 4, 0])
         ]
         let months = ["AUG", "SEP", "OCT", "NOV", "DEC", "JAN"]
         let snapshots = zip(courses, rows).map { course, row in
@@ -95,13 +95,13 @@ public enum DemoData {
             session: "AUTUMN-2024",
             notification: "136 of 2025",
             declarationDate: "20-03-2025",
-            sgpa: 8.56,
+            sgpa: 8.0,
             percentageText: "n/a",
             courses: [
-                fakeCourse("DEMO-MTH-101", "Calculus for Engineers", 4, "O", 98, [("Mid Term", 30), ("End Term", 48), ("Assignment", 20)]),
+                fakeCourse("DEMO-MTH-101", "Calculus for Engineers", 4, "O", 89, [("Mid Term", 30), ("End Term", 48), ("Assignment", 20)]),
                 fakeCourse("DEMO-PHY-102", "Engineering Physics", 4, "C", 87, [("Practical", 22), ("Mid Term", 22), ("End Term", 25), ("Assignment", 18)]),
-                fakeCourse("DEMO-CHM-103", "Engineering Chemistry", 4, "B", 99, [("Practical", 21), ("Mid Term", 24), ("End Term", 38), ("Assignment", 16)]),
-                fakeCourse("DEMO-CIV-104", "Introduction to Environmental Science", 0, "A", 82, [("Mid Term", 30), ("End Term", 34), ("Assignment", 18)]),
+                fakeCourse("DEMO-CHM-103", "Engineering Chemistry", 4, "B", 96, [("Practical", 21), ("Mid Term", 24), ("End Term", 38), ("Assignment", 16)]),
+                fakeCourse("DEMO-CIV-104", "Introduction to Environmental Science", 0, "A", 80, [("Mid Term", 30), ("End Term", 34), ("Assignment", 18)]),
                 fakeCourse("DEMO-MEC-105", "Engineering Visualization", 3, "A", 87, [("Mid Term", 24), ("End Term", 43), ("Assignment", 20)])
             ]
         )
@@ -112,14 +112,14 @@ public enum DemoData {
             session: "SPRING-2025",
             notification: "214 of 2025",
             declarationDate: "08-07-2025",
-            sgpa: 8.84,
+            sgpa: 8.5,
             percentageText: "n/a",
             courses: [
                 fakeCourse("DEMO-CSE-201", "Data Structures", 4, "A+", 91, [("Mid Term", 28), ("End Term", 45), ("Assignment", 18)]),
-                fakeCourse("DEMO-CSE-202", "Discrete Mathematics", 3, "A", 86, [("Mid Term", 25), ("End Term", 42), ("Assignment", 19)]),
-                fakeCourse("DEMO-CSE-203", "Digital Logic Design", 4, "A", 88, [("Mid Term", 27), ("End Term", 43), ("Assignment", 18)]),
-                fakeCourse("DEMO-CSE-204L", "Data Structures Lab", 1, "O", 95, [("Practical", 48), ("Viva", 47)]),
-                fakeCourse("DEMO-HUM-205", "Communication Skills", 2, "A+", 92, [("Mid Term", 28), ("End Term", 45), ("Assignment", 19)])
+                fakeCourse("DEMO-CSE-202", "Discrete Mathematics", 3, "A", 89, [("Mid Term", 25), ("End Term", 42), ("Assignment", 19)]),
+                fakeCourse("DEMO-CSE-203", "Digital Logic Design", 4, "A", 89, [("Mid Term", 27), ("End Term", 43), ("Assignment", 18)]),
+                fakeCourse("DEMO-CSE-204L", "Data Structures Lab", 1, "O", 96, [("Practical", 48), ("Viva", 47)]),
+                fakeCourse("DEMO-HUM-205", "Communication Skills", 2, "A+", 91, [("Mid Term", 28), ("End Term", 45), ("Assignment", 19)])
             ]
         )
         let semester3 = SemesterResult(
@@ -129,14 +129,14 @@ public enum DemoData {
             session: "AUTUMN-2025",
             notification: "57 of 2026",
             declarationDate: "19-02-2026",
-            sgpa: 8.21,
+            sgpa: 9.0,
             percentageText: "n/a",
             courses: [
-                fakeCourse("DEMO-CSE-301", "Database Systems", 4, "A", 84, [("Mid Term", 26), ("End Term", 40), ("Assignment", 18)]),
-                fakeCourse("DEMO-CSE-302", "Computer Organization", 4, "B+", 79, [("Mid Term", 24), ("End Term", 38), ("Assignment", 17)]),
-                fakeCourse("DEMO-CSE-303", "Theory of Computation", 3, "A", 85, [("Mid Term", 25), ("End Term", 42), ("Assignment", 18)]),
-                fakeCourse("DEMO-CSE-304L", "Database Systems Lab", 1, "A+", 93, [("Practical", 47), ("Viva", 46)]),
-                fakeCourse("DEMO-CSE-305L", "Computer Organization Lab", 1, "A", 88, [("Practical", 45), ("Viva", 43)])
+                fakeCourse("DEMO-CSE-301", "Database Systems", 4, "A", 86, [("Mid Term", 26), ("End Term", 40), ("Assignment", 18)]),
+                fakeCourse("DEMO-CSE-302", "Computer Organization", 4, "B+", 83, [("Mid Term", 24), ("End Term", 38), ("Assignment", 17)]),
+                fakeCourse("DEMO-CSE-303", "Theory of Computation", 3, "A", 87, [("Mid Term", 25), ("End Term", 42), ("Assignment", 18)]),
+                fakeCourse("DEMO-CSE-304L", "Database Systems Lab", 1, "A+", 91, [("Practical", 47), ("Viva", 46)]),
+                fakeCourse("DEMO-CSE-305L", "Computer Organization Lab", 1, "A", 89, [("Practical", 45), ("Viva", 43)])
             ]
         )
         let semester4 = SemesterResult(
@@ -146,14 +146,14 @@ public enum DemoData {
             session: "SPRING-2026",
             notification: "128 of 2026",
             declarationDate: "07-07-2026",
-            sgpa: 8.63,
+            sgpa: 8.5,
             percentageText: "n/a",
             courses: [
-                fakeCourse("DEMO-CSE-401", "Design and Analysis of Algorithms", 4, "A+", 90, [("Mid Term", 28), ("End Term", 44), ("Assignment", 18)]),
-                fakeCourse("DEMO-CSE-402", "Software Engineering", 3, "A", 86, [("Mid Term", 26), ("End Term", 41), ("Assignment", 19)]),
-                fakeCourse("DEMO-CSE-403", "Web Technologies", 3, "A+", 94, [("Mid Term", 29), ("End Term", 46), ("Assignment", 19)]),
-                fakeCourse("DEMO-CSE-404L", "Algorithms Lab", 1, "O", 97, [("Practical", 49), ("Viva", 48)]),
-                fakeCourse("DEMO-CSE-405L", "Web Technologies Lab", 1, "A+", 92, [("Practical", 46), ("Viva", 46)])
+                fakeCourse("DEMO-CSE-401", "Design and Analysis of Algorithms", 4, "A+", 89, [("Mid Term", 28), ("End Term", 44), ("Assignment", 18)]),
+                fakeCourse("DEMO-CSE-402", "Software Engineering", 3, "A", 89, [("Mid Term", 26), ("End Term", 41), ("Assignment", 19)]),
+                fakeCourse("DEMO-CSE-403", "Web Technologies", 3, "A+", 96, [("Mid Term", 29), ("End Term", 46), ("Assignment", 19)]),
+                fakeCourse("DEMO-CSE-404L", "Algorithms Lab", 1, "O", 98, [("Practical", 49), ("Viva", 48)]),
+                fakeCourse("DEMO-CSE-405L", "Web Technologies Lab", 1, "A+", 91, [("Practical", 46), ("Viva", 46)])
             ]
         )
         return ResultsSnapshot(semesters: [semester1, semester2, semester3, semester4])
