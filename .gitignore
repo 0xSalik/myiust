@@ -22,7 +22,5 @@ dist/
 # Locally installed agent skills
 .agents/
 
-# Portal HTML fixtures are kept locally only.
-Fixtures/
-local-only test data
+# Local-only working data and backups.
 .local/

@@ -144,7 +144,7 @@ Validated on **2026-11-23** with Android Studio's JBR 25 on the
 | Signed beta APK | `apksigner verify` passes; downloaded release asset installs and launches on API 37 (versionCode 2, versionName 1.1.0) |
 | Release fixture scan | No `Preview Student`, `PREVIEW-`, `preview-screens`, `PorticoUiTest`, or `PreviewFixtures` strings in the release APK |
 
-The unit tests use sanitized HTML fixtures copied from `synthetic test HTML/` and
+The unit tests use fully synthetic HTML defined in the test source and
 cover login parsing/classification, profile, registration, attendance and monthly
 counts, daily attendance and weekdays, projections, results (including component
 marks and CGPA), fees and receipts, captcha form prefill, cookie matching,
