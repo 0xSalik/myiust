@@ -79,7 +79,11 @@ object ResponseClassifier {
         if (isLoginRequest) return
 
         if (response.statusCode in 300..399) {
-            val location = response.header("Location")?.lowercase().orEmpty()
+            val rawLocation = response.header("Location").orEmpty()
+            val location = rawLocation.lowercase()
+            if (location.contains("blocked")) {
+                throw PortalError.RateLimited(blockedUntil(rawLocation))
+            }
             if (loginPathMarkers.any { location.contains(it) } || location.contains("returnurl")) {
                 throw PortalError.SessionExpired
             }
@@ -98,6 +102,37 @@ object ResponseClassifier {
         }
         if (looksLikeAjaxLoginRedirect(response.text)) throw PortalError.SessionExpired
         if (looksLikeLogin(response.text)) throw PortalError.SessionExpired
+    }
+
+    /** The portal's block page carries the moment the block lifts. */
+    fun blockedUntil(location: String): Long? {
+        val index = location.lowercase().indexOf("until=")
+        if (index < 0) return null
+        var value = location.substring(index + 6)
+        value = value.takeWhile { it != '&' && it != ' ' }
+        value = try {
+            java.net.URLDecoder.decode(value, "UTF-8")
+        } catch (_: Exception) {
+            value
+        }
+        // The portal prints more fractional digits than ISO 8601 accepts.
+        val dot = value.indexOf('.')
+        if (dot >= 0) {
+            val tail = value.substring(dot + 1)
+            val digits = tail.takeWhile { it.isDigit() }
+            val zone = tail.drop(digits.length)
+            value = value.substring(0, dot) +
+                (if (digits.isEmpty()) "" else "." + digits.take(3)) + zone
+        }
+        return try {
+            java.time.Instant.parse(value).toEpochMilli()
+        } catch (_: Exception) {
+            try {
+                java.time.OffsetDateTime.parse(value).toInstant().toEpochMilli()
+            } catch (_: Exception) {
+                null
+            }
+        }
     }
 
     fun looksLikeLogin(body: String): Boolean {
@@ -142,6 +177,15 @@ class PortalSession(
 
     private val mutex = Mutex()
     private var lastRequestAt = 0L
+
+    /**
+     * The portal blocks clients that read too quickly, so requests are paced
+     * like a person moving through pages, with a hard per-minute ceiling.
+     */
+    private val minimumSpacingMillis = 1200L
+    private val requestsPerMinute = 24
+    private val recentRequests = ArrayDeque<Long>()
+    private var blockedUntilMillis = 0L
     private var jar: CookieJar = jar
     private val syntheticLifetime = syntheticLifetimeSeconds
 
@@ -182,7 +226,15 @@ class PortalSession(
         vault?.deleteAll()
     }
 
+    /** When the portal's request block lifts, if one is standing. */
+    fun requestBlockEnd(): Long? =
+        if (blockedUntilMillis > System.currentTimeMillis()) blockedUntilMillis else null
+
     suspend fun request(request: PortalRequest): PortalResponse = mutex.withLock {
+        // While the block stands, asking again only extends it.
+        if (blockedUntilMillis > System.currentTimeMillis()) {
+            throw PortalError.RateLimited(blockedUntilMillis)
+        }
         var attempt = 0
         val maxAttempts = if (request.allowsRetry) 3 else 1
         while (true) {
@@ -192,6 +244,10 @@ class PortalSession(
                 ResponseClassifier.classify(response, request.isLoginRequest)
                 return@withLock response
             } catch (error: PortalError) {
+                if (error is PortalError.RateLimited) {
+                    blockedUntilMillis = error.untilMillis ?: (System.currentTimeMillis() + 180_000L)
+                    throw error
+                }
                 if ((error is PortalError.PortalUnavailable || error is PortalError.Network) &&
                     request.allowsRetry && attempt < maxAttempts
                 ) {
@@ -212,9 +268,11 @@ class PortalSession(
     }
 
     private suspend fun performOnce(request: PortalRequest): PortalResponse = withContext(Dispatchers.IO) {
-        val spacing = 250L - (System.currentTimeMillis() - lastRequestAt)
+        val spacing = minimumSpacingMillis - (System.currentTimeMillis() - lastRequestAt)
         if (spacing > 0) delay(spacing)
+        waitForRequestBudget()
         lastRequestAt = System.currentTimeMillis()
+        recentRequests.addLast(lastRequestAt)
 
         var currentUrl = request.url
         var currentMethod = request.method
@@ -296,6 +354,20 @@ class PortalSession(
         }
 
         finalResponse ?: throw PortalError.Network("The portal redirected too many times.")
+    }
+
+    /** Keeps a screen that reads many pages inside a rolling per-minute budget. */
+    private suspend fun waitForRequestBudget() {
+        while (true) {
+            val cutoff = System.currentTimeMillis() - 60_000L
+            while (recentRequests.isNotEmpty() && recentRequests.first() < cutoff) {
+                recentRequests.removeFirst()
+            }
+            if (recentRequests.size < requestsPerMinute) return
+            val wait = 60_000L - (System.currentTimeMillis() - recentRequests.first()) + 250L
+            if (wait <= 0) continue
+            delay(minOf(wait, 65_000L))
+        }
     }
 
     private suspend fun backoff(attempt: Int) {

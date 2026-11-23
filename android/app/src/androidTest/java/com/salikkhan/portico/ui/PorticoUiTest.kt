@@ -10,7 +10,6 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -21,6 +20,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.salikkhan.portico.AppModel
+import com.salikkhan.portico.AppPhase
 import com.salikkhan.portico.data.CaptchaSubmission
 import com.salikkhan.portico.data.PortalTable
 import com.salikkhan.portico.ui.components.CaptchaCodeField
@@ -45,17 +45,28 @@ class PorticoUiTest {
     fun setUp() {
         model = previewModel()
         screenshotDirectory = File(
-            InstrumentationRegistry.getInstrumentation().targetContext.getExternalFilesDir(null),
+            InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")
+                ?: InstrumentationRegistry.getInstrumentation().targetContext.getExternalFilesDir(null)!!.absolutePath,
             "preview-screens",
         )
     }
 
     @Test
-    fun signedInScreensRenderAndNavigate() {
+    fun loginScreenRendersInTheNewDesign() {
+        model.phase = AppPhase.SignedOut
         compose.setContent {
-            PorticoTheme {
-                PorticoApp(model, autoStart = false)
-            }
+            PorticoTheme { PorticoApp(model, autoStart = false) }
+        }
+        compose.onNodeWithText("Portico").assertExists()
+        compose.onAllNodesWithText("Sign in").onFirst().assertExists()
+        compose.onNodeWithText("Use the official portal sign-in page").assertExists()
+        capture("00-login")
+    }
+
+    @Test
+    fun signedInScreensRenderInTheNewDesign() {
+        compose.setContent {
+            PorticoTheme { PorticoApp(model, autoStart = false) }
         }
 
         compose.onNodeWithText("Preview Student").assertExists()
@@ -66,17 +77,18 @@ class PorticoUiTest {
         capture("02-attendance")
 
         compose.onNodeWithText("Data Structures").performClick()
-        compose.onNodeWithText("ELIGIBILITY CALCULATOR").assertExists()
+        compose.onNodeWithText("By month").assertExists()
+        compose.onNodeWithText("Projection").assertExists()
         capture("03-attendance-detail")
         compose.onNodeWithContentDescription("Back").performClick()
 
         navigateTo("Results")
-        compose.onAllNodesWithText("Calculated CGPA").onFirst().assertExists()
+        compose.onNodeWithText("Standing").assertExists()
         compose.onNodeWithText("Semester 5").assertExists()
         capture("04-results")
 
         navigateTo("Services")
-        compose.onNodeWithText("Search portal services").assertExists()
+        compose.onNodeWithText("Search services").assertExists()
         capture("05-services")
 
         search("Awards")
@@ -98,7 +110,7 @@ class PorticoUiTest {
         )
         model.captchaTablesModule = com.salikkhan.portico.CaptchaModule.CoursesForExam("2026-27")
         clickSearchResult("Courses for Exam")
-        compose.onNodeWithText("Read-only table from the portal").assertExists()
+        compose.onNodeWithText("Database Systems").assertExists()
         capture("07-courses-for-exam")
         compose.onNodeWithContentDescription("Back").performClick()
 
@@ -112,45 +124,71 @@ class PorticoUiTest {
         capture("09-registration")
         compose.onNodeWithContentDescription("Back").performClick()
 
-        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Settings & privacy"))
-        compose.onNodeWithText("Settings & privacy").performClick()
-        compose.onNodeWithText("What Portico keeps").assertExists()
+        compose.onNodeWithContentDescription("Settings").performClick()
+        compose.onNodeWithText("Clear cached snapshots").assertExists()
         capture("10-settings")
         compose.onNodeWithContentDescription("Back").performClick()
 
-        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Fees & receipts"))
-        compose.onNodeWithText("Fees & receipts").performClick()
-        compose.onNodeWithText("Portal balance").assertExists()
-        compose.onNodeWithText("Receipt PREVIEW-RCPT-001").assertExists()
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Fees and receipts"))
+        compose.onNodeWithText("Fees and receipts").performClick()
+        compose.onNodeWithText("Balance").assertExists()
+        compose.onNodeWithText("PREVIEW-RCPT-001").assertExists()
         capture("11-fees")
     }
 
     @Test
-    fun serviceConfirmationsRequireExplicitConfirmation() {
+    fun tappingAMonthOpensItsDailyAttendance() {
         compose.setContent {
-            PorticoTheme {
-                PorticoApp(model, autoStart = false)
-            }
+            PorticoTheme { PorticoApp(model, autoStart = false) }
+        }
+        navigateTo("Attendance")
+        compose.onNodeWithText("Data Structures").performClick()
+        compose.onNodeWithText("NOV").performClick()
+
+        compose.onNodeWithText("Class dates").assertExists()
+        compose.onNodeWithText("Monday, 9 November", substring = true).assertExists()
+        compose.onNodeWithText("9 Nov 2026").assertExists()
+        compose.onNodeWithText("Month total").assertExists()
+        capture("12-attendance-daily")
+    }
+
+    @Test
+    fun nativeServicePageRendersAndConfirms() {
+        compose.setContent {
+            PorticoTheme { PorticoApp(model, autoStart = false) }
+        }
+        navigateTo("Services")
+        search("Transport Apply")
+        clickSearchResult("Transport Apply")
+
+        compose.onNodeWithText("Transport Application Form").assertExists()
+        compose.onNodeWithText("Choose the route you want.").assertExists()
+        compose.onNodeWithText("Transport rules").assertExists()
+        capture("13-native-service")
+
+        compose.onNodeWithText("Apply").performClick()
+        compose.onNodeWithText("Send this to the portal?").assertExists()
+        compose.onNodeWithText("Send to portal").assertExists()
+        capture("14-native-confirm")
+    }
+
+    @Test
+    fun destructiveServicesAlwaysOpenTheOfficialPage() {
+        compose.setContent {
+            PorticoTheme { PorticoApp(model, autoStart = false) }
         }
         navigateTo("Services")
 
         search("Cancel Bus")
         clickSearchResult("Cancel Bus")
-        compose.onNodeWithText("Open a destructive form?").assertExists()
-        compose.onNodeWithText("Portico will never click or submit it", substring = true).assertExists()
-        compose.onNodeWithText("Cancel").performClick()
-        compose.onNodeWithText("Open a destructive form?").assertDoesNotExist()
-
-        search("Re-Registration")
-        clickSearchResult("Re-Registration")
-        compose.onNodeWithText("Open a destructive form?").assertExists()
-        compose.onNodeWithText("Open anyway").assertExists()
+        compose.onNodeWithText("Open Cancel Bus?", substring = true).assertExists()
+        compose.onNodeWithText("no portal-side confirmation dialog", substring = true).assertExists()
         compose.onNodeWithText("Cancel").performClick()
 
-        search("Transport Apply")
-        clickSearchResult("Transport Apply")
-        compose.onNodeWithText("Open the official portal page?").assertExists()
-        compose.onNodeWithText("It will not fill in, click, or submit the form.", substring = true).assertExists()
+        search("Cancel Hostel")
+        clickSearchResult("Cancel Hostel")
+        compose.onNodeWithText("Open Cancel Hostel?", substring = true).assertExists()
+        compose.onNodeWithText("Open official page").assertExists()
         compose.onNodeWithText("Cancel").performClick()
     }
 
@@ -215,7 +253,9 @@ class PorticoUiTest {
     }
 
     private fun clickSearchResult(result: String) {
-        compose.onAllNodesWithText(result).onLast().performClick()
+        // The search field itself contains the query, so click the last match.
+        val matches = compose.onAllNodesWithText(result)
+        matches[matches.fetchSemanticsNodes().size - 1].performClick()
         compose.waitForIdle()
     }
 

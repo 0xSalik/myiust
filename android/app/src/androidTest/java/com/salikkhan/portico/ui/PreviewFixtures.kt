@@ -5,7 +5,11 @@ import androidx.test.core.app.ApplicationProvider
 import com.salikkhan.portico.AppModel
 import com.salikkhan.portico.AppPhase
 import com.salikkhan.portico.CaptchaModule
+import com.salikkhan.portico.dailyKey
+import com.salikkhan.portico.data.AttendanceDay
+import com.salikkhan.portico.data.AttendanceDaily
 import com.salikkhan.portico.data.AttendanceMonth
+import com.salikkhan.portico.data.AttendanceMonthOption
 import com.salikkhan.portico.data.AttendanceOverview
 import com.salikkhan.portico.data.AttendanceSnapshot
 import com.salikkhan.portico.data.CaptchaSubmission
@@ -14,6 +18,12 @@ import com.salikkhan.portico.data.DashboardSnapshot
 import com.salikkhan.portico.data.FeeReceipt
 import com.salikkhan.portico.data.FeeStatement
 import com.salikkhan.portico.data.GradeComponent
+import com.salikkhan.portico.data.PortalAction
+import com.salikkhan.portico.data.PortalControl
+import com.salikkhan.portico.data.PortalControlKind
+import com.salikkhan.portico.data.PortalField
+import com.salikkhan.portico.data.PortalLink
+import com.salikkhan.portico.data.PortalPage
 import com.salikkhan.portico.data.PortalTable
 import com.salikkhan.portico.data.RegisteredCourse
 import com.salikkhan.portico.data.RegistrationSnapshot
@@ -162,6 +172,36 @@ internal fun previewModel(): AppModel {
         ),
     )
 
+    val daily = AttendanceDaily(
+        courseId = "PREVIEW-CSE-301",
+        courseName = "Data Structures",
+        session = "2026-27",
+        month = "November",
+        monthNumber = 11,
+        days = listOf(
+            AttendanceDay(9, "2", "Monday", "9 Nov 2026"),
+            AttendanceDay(10, "1", "Tuesday", "10 Nov 2026"),
+        ),
+        total = 3,
+        rollNumber = "PREVIEW-ROLL-01",
+    )
+    val transportPage = PortalPage(
+        route = "/Services/TransportApplication",
+        heading = "Transport Application Form",
+        notices = listOf("Choose the route you want."),
+        content = listOf("The portal confirms the allotment separately."),
+        fields = listOf(PortalField("preview-id", "Registration No", "PREVIEW-0001")),
+        controls = listOf(
+            PortalControl("preview-name", "ctl00\$cphMain\$txtName", "Name", PortalControlKind.Text, "Preview Student"),
+            PortalControl("preview-route", "ctl00\$cphMain\$ddlRoute", "Route", PortalControlKind.Select, "R1", listOf(
+                com.salikkhan.portico.data.PortalOption("R1", "Route 1", true),
+                com.salikkhan.portico.data.PortalOption("R2", "Route 2"),
+            )),
+        ),
+        actions = listOf(PortalAction("preview-apply", "ctl00\$cphMain\$btnApply", "Apply", "Apply", true)),
+        links = listOf(PortalLink("Transport rules", "https://studentservice.iust.ac.in/Services/Downloads/Rules.pdf", true)),
+    )
+
     return AppModel(application).apply {
         phase = AppPhase.SignedIn
         this.profile = profile
@@ -176,6 +216,20 @@ internal fun previewModel(): AppModel {
         this.registration = registration
         sessionName = "2026-27"
         availableSessions = listOf("2026-27", "2025-26")
+        attendanceMonths = listOf(
+            AttendanceMonthOption("August", "month-0", 8),
+            AttendanceMonthOption("September", "month-1", 9),
+            AttendanceMonthOption("October", "month-2", 10),
+            AttendanceMonthOption("November", "month-3", 11),
+        )
+        dailyAttendance = mapOf(dailyKey("PREVIEW-CSE-301", "November") to daily)
+        servicePages = mapOf("/Services/TransportApplication" to com.salikkhan.portico.ServicePageState(
+            page = transportPage,
+            values = mapOf(
+                "ctl00\$cphMain\$txtName" to "Preview Student",
+                "ctl00\$cphMain\$ddlRoute" to "R1",
+            ),
+        ))
         captchaTables = awards
         captchaTablesModule = CaptchaModule.Awards("5")
     }

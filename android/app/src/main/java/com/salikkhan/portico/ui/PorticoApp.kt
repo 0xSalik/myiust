@@ -46,6 +46,7 @@ import com.salikkhan.portico.AppModel
 import com.salikkhan.portico.AppPhase
 import com.salikkhan.portico.AppTab
 import com.salikkhan.portico.ui.components.CaptchaDialog
+import com.salikkhan.portico.ui.screens.AttendanceDailyScreen
 import com.salikkhan.portico.ui.screens.AttendanceDetailScreen
 import com.salikkhan.portico.ui.screens.AttendanceScreen
 import com.salikkhan.portico.ui.screens.AwardsScreen
@@ -58,8 +59,18 @@ import com.salikkhan.portico.ui.screens.ReceiptDetailScreen
 import com.salikkhan.portico.ui.screens.RegistrationScreen
 import com.salikkhan.portico.ui.screens.ResultsCourseDetailScreen
 import com.salikkhan.portico.ui.screens.ResultsScreen
+import com.salikkhan.portico.ui.screens.ServiceDetailScreen
 import com.salikkhan.portico.ui.screens.ServicesScreen
 import com.salikkhan.portico.ui.screens.SettingsScreen
+
+/** Services opened from a page's own links are not all in the catalog. */
+private val serviceRegistry = mutableMapOf<String, com.salikkhan.portico.data.ServiceItem>()
+
+private fun registerService(item: com.salikkhan.portico.data.ServiceItem): String {
+    val key = Integer.toHexString(item.resolvedRoute.hashCode())
+    serviceRegistry[key] = item
+    return key
+}
 
 private data class TopTab(
     val tab: AppTab,
@@ -160,18 +171,43 @@ private fun SignedInApp(model: AppModel) {
     }
 
     Scaffold(
+        containerColor = com.salikkhan.portico.ui.theme.Stage.colors.canvas,
         bottomBar = {
             if (showBottomBar) {
                 NavigationBar(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    tonalElevation = 3.dp,
+                    containerColor = com.salikkhan.portico.ui.theme.Stage.colors.surface,
+                    tonalElevation = 0.dp,
                 ) {
                     for (tab in topTabs) {
+                        val selected = route == tab.route
                         NavigationBarItem(
-                            selected = route == tab.route,
+                            selected = selected,
                             onClick = { navController.navigateTopLevel(tab.route) },
-                            icon = { Icon(tab.icon, contentDescription = tab.label) },
-                            label = { Text(tab.label) },
+                            icon = {
+                                Icon(
+                                    tab.icon,
+                                    contentDescription = tab.label,
+                                    tint = if (selected) {
+                                        com.salikkhan.portico.ui.theme.Stage.colors.accent
+                                    } else {
+                                        com.salikkhan.portico.ui.theme.Stage.colors.icon
+                                    },
+                                )
+                            },
+                            label = {
+                                Text(
+                                    tab.label,
+                                    style = com.salikkhan.portico.ui.theme.Stage.type.caption,
+                                    color = if (selected) {
+                                        com.salikkhan.portico.ui.theme.Stage.colors.accentText
+                                    } else {
+                                        com.salikkhan.portico.ui.theme.Stage.colors.text
+                                    },
+                                )
+                            },
+                            colors = androidx.compose.material3.NavigationBarItemDefaults.colors(
+                                indicatorColor = com.salikkhan.portico.ui.theme.Stage.colors.accentSoft,
+                            ),
                         )
                     }
                 }
@@ -208,6 +244,19 @@ private fun SignedInApp(model: AppModel) {
                     model = model,
                     courseId = courseId,
                     onBack = { navController.popBackStack() },
+                    onOpenMonth = { id, month ->
+                        navController.navigate("attendance/${Uri.encode(id)}/month/${Uri.encode(month)}")
+                    },
+                )
+            }
+            composable("attendance/{courseId}/month/{month}") { entry ->
+                val courseId = entry.arguments?.getString("courseId").orEmpty().let(Uri::decode)
+                val month = entry.arguments?.getString("month").orEmpty().let(Uri::decode)
+                AttendanceDailyScreen(
+                    model = model,
+                    courseId = courseId,
+                    monthShort = month,
+                    onBack = { navController.popBackStack() },
                 )
             }
             composable("results") {
@@ -238,7 +287,24 @@ private fun SignedInApp(model: AppModel) {
                     onOpenProfile = { navController.navigateTopLevel("profile") },
                     onOpenAwards = { navController.navigate("awards") },
                     onOpenCoursesForExam = { navController.navigate("courses-exam") },
+                    onOpenService = { item ->
+                        navController.navigate("service/${registerService(item)}")
+                    },
                 )
+            }
+            composable("service/{key}") { entry ->
+                val key = entry.arguments?.getString("key").orEmpty()
+                val item = serviceRegistry[key]
+                if (item != null) {
+                    ServiceDetailScreen(
+                        model = model,
+                        item = item,
+                        onBack = { navController.popBackStack() },
+                        onOpenService = { next ->
+                            navController.navigate("service/${registerService(next)}")
+                        },
+                    )
+                }
             }
             composable("profile") {
                 ProfileScreen(
@@ -268,13 +334,7 @@ private fun SignedInApp(model: AppModel) {
                 RegistrationScreen(model = model, onBack = { navController.popBackStack() })
             }
             composable("settings") {
-                SettingsScreen(
-                    model = model,
-                    onBack = { navController.popBackStack() },
-                    onOpenFees = { navController.navigate("fees") },
-                    onOpenResults = { navController.navigateTopLevel("results") },
-                    onOpenRegistration = { navController.navigate("registration") },
-                )
+                SettingsScreen(model = model, onBack = { navController.popBackStack() })
             }
             composable("awards") {
                 AwardsScreen(model = model, onBack = { navController.popBackStack() })

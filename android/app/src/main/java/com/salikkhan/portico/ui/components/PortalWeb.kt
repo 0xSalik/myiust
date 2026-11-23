@@ -52,6 +52,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.salikkhan.portico.AppModel
 import com.salikkhan.portico.data.PortalSession
+import com.salikkhan.portico.ui.theme.Stage
 import com.salikkhan.portico.data.StoredCookie
 import com.salikkhan.portico.data.WebCookieBridge
 import kotlinx.coroutines.launch
@@ -156,32 +157,42 @@ fun PortalWebScreen(
                 .padding(padding),
         ) {
             if (destructive) {
-                NoticeCard(
-                    icon = Icons.Filled.Warning,
-                    title = "Official page · read-only",
-                    message = "Portico will not click, submit, or confirm anything on this page. If you choose to submit a destructive request, do it deliberately on the portal page.",
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    container = MaterialTheme.colorScheme.errorContainer,
-                    content = MaterialTheme.colorScheme.onErrorContainer,
-                )
+                Box(Modifier.padding(horizontal = Stage.space.gutter, vertical = Stage.space.sm)) {
+                    StageCard {
+                        StageMessage(
+                            title = "Official page · read-only",
+                            body = "Portico will not click, submit, or confirm anything on this page. If you choose to submit a destructive request, do it deliberately on the portal page.",
+                            tone = StageTone.Bad,
+                            icon = Icons.Filled.Warning,
+                        )
+                    }
+                }
             } else {
-                NoticeCard(
-                    icon = Icons.Filled.Warning,
-                    title = "Official portal page",
-                    message = "You are using the portal's own page. Portico does not fill in or submit this form.",
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                )
+                Box(Modifier.padding(horizontal = Stage.space.gutter, vertical = Stage.space.sm)) {
+                    StageCard {
+                        StageMessage(
+                            title = "Official portal page",
+                            body = "You are using the portal's own page. Portico does not fill in or submit this form.",
+                            tone = StageTone.Warn,
+                            icon = Icons.Filled.Warning,
+                        )
+                    }
+                }
             }
 
             val loginPage = currentUrl.contains("/Account/Login", ignoreCase = true) ||
                 currentUrl.contains("/login", ignoreCase = true)
             if (loginPage) {
-                NoticeCard(
-                    icon = Icons.Filled.Warning,
-                    title = "Portal sign-in required",
-                    message = "Sign in on this official page. Your password goes to the portal, not to Portico. After the portal grants a session, return to the native app.",
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 0.dp),
-                )
+                Box(Modifier.padding(horizontal = Stage.space.gutter)) {
+                    StageCard {
+                        StageMessage(
+                            title = "Portal sign-in required",
+                            body = "Sign in on this official page. Your password goes to the portal, not to Portico. After the portal grants a session, return to the native app.",
+                            tone = StageTone.Warn,
+                            icon = Icons.Filled.Warning,
+                        )
+                    }
+                }
             }
 
             if (loading) {

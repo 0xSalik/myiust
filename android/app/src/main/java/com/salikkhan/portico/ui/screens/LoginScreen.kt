@@ -2,8 +2,6 @@ package com.salikkhan.portico.ui.screens
 
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,29 +13,20 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -47,10 +36,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -58,14 +44,23 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.salikkhan.portico.AppModel
 import com.salikkhan.portico.data.CookieJar
 import com.salikkhan.portico.data.LoginChallenge
-import com.salikkhan.portico.ui.components.NoticeCard
+import com.salikkhan.portico.ui.components.CaptchaCodeField
 import com.salikkhan.portico.ui.components.PortalWebScreen
+import com.salikkhan.portico.ui.components.StageButton
+import com.salikkhan.portico.ui.components.StageCard
+import com.salikkhan.portico.ui.components.StageMessage
+import com.salikkhan.portico.ui.components.StageQuietButton
+import com.salikkhan.portico.ui.components.StageTone
+import com.salikkhan.portico.ui.theme.Stage
 import kotlinx.coroutines.launch
 
+/**
+ * Sign in. The portal's own image stays untouched; the code is typed with the
+ * ASCII keypad so the device keyboard cannot change it.
+ */
 @Composable
 fun LoginScreen(model: AppModel) {
     LaunchedEffect(Unit) { model.prepareLogin() }
@@ -86,306 +81,256 @@ fun LoginScreen(model: AppModel) {
             remember = true
         }
     }
-    LaunchedEffect(model.loginChallengeGeneration) {
-        captcha = ""
-    }
+    LaunchedEffect(model.loginChallengeGeneration) { captcha = "" }
 
     if (showWebSignIn) {
         WebSignInScreen(model = model, onClose = { showWebSignIn = false })
         return
     }
 
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Box(Modifier.fillMaxSize()) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 22.dp, vertical = 32.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Spacer(Modifier.height(22.dp))
-                Box(
-                    modifier = Modifier
-                        .size(78.dp)
-                        .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(24.dp)),
-                    contentAlignment = Alignment.Center,
+    Box(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(
+                horizontal = Stage.space.gutter,
+                vertical = Stage.space.xxl,
+            ),
+    ) {
+        Column(Modifier.fillMaxWidth()) {
+            Spacer(Modifier.height(Stage.space.lg))
+
+            // One mark, one wordmark, one line of explanation.
+            StageCard {
+                Row(
+                    Modifier.padding(Stage.space.row),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(
-                        Icons.Filled.School,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.size(42.dp),
+                    com.salikkhan.portico.ui.components.StageIconTile(
+                        icon = Icons.Filled.Lock,
+                        tone = StageTone.Accent,
+                        size = 40,
                     )
+                    Spacer(Modifier.width(Stage.space.md))
+                    Column {
+                        Text("Portico", style = Stage.type.headline, color = Stage.colors.textStrong)
+                        Text(
+                            "Your IUST student portal, with fewer detours.",
+                            style = Stage.type.caption,
+                            color = Stage.colors.text,
+                        )
+                    }
                 }
-                Spacer(Modifier.height(18.dp))
-                Text(
-                    "Portico",
-                    style = MaterialTheme.typography.displaySmall,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = (-1).sp,
-                )
-                Text(
-                    "Your IUST student portal, with fewer detours.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                )
-                Spacer(Modifier.height(26.dp))
+            }
 
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                    ),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                ) {
-                    Column(Modifier.padding(20.dp)) {
-                        Text(
-                            "Sign in",
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            "Use your university registration number and portal password.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(Stage.space.lg))
 
-                        OutlinedTextField(
-                            value = registration,
-                            onValueChange = { registration = it.filter { char -> !char.isWhitespace() } },
-                            modifier = Modifier.fillMaxWidth(),
-                            label = { Text("Registration number") },
-                            leadingIcon = { Icon(Icons.Filled.Badge, contentDescription = null) },
-                            singleLine = true,
-                            shape = RoundedCornerShape(14.dp),
-                            keyboardOptions = KeyboardOptions(
-                                capitalization = KeyboardCapitalization.Characters,
-                                keyboardType = KeyboardType.Ascii,
-                                imeAction = ImeAction.Next,
-                            ),
-                        )
-                        Spacer(Modifier.height(12.dp))
-                        OutlinedTextField(
-                            value = password,
-                            onValueChange = { password = it },
-                            modifier = Modifier.fillMaxWidth(),
-                            label = { Text("Password") },
-                            leadingIcon = { Icon(Icons.Filled.Lock, contentDescription = null) },
-                            trailingIcon = {
-                                IconButton(onClick = { passwordVisible = !passwordVisible }) {
-                                    Icon(
-                                        if (passwordVisible) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
-                                        contentDescription = if (passwordVisible) "Hide password" else "Show password",
-                                    )
-                                }
-                            },
-                            singleLine = true,
-                            visualTransformation = if (passwordVisible) VisualTransformation.None
-                            else PasswordVisualTransformation(),
-                            shape = RoundedCornerShape(14.dp),
-                            keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Password,
-                                imeAction = ImeAction.Done,
-                            ),
-                        )
+            StageCard {
+                Column(Modifier.padding(Stage.space.row)) {
+                    Text("Sign in", style = Stage.type.title, color = Stage.colors.textStrong)
+                    Spacer(Modifier.height(Stage.space.xxs))
+                    Text(
+                        "Use your university registration number and portal password.",
+                        style = Stage.type.caption,
+                        color = Stage.colors.text,
+                    )
+                    Spacer(Modifier.height(Stage.space.lg))
 
-                        Spacer(Modifier.height(18.dp))
-                        Text(
-                            "Portal image code",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        LoginCaptchaCard(
-                            challenge = challenge,
-                            isLoading = model.isLoadingChallenge,
-                            onRefresh = { scope.launch { model.refreshLoginChallenge() } },
-                        )
-                        Spacer(Modifier.height(10.dp))
-                        CaptchaInputForLogin(
-                            value = captcha,
-                            onValueChange = { captcha = it },
-                            onDone = {
-                                if (!model.isLoadingLogin && !model.isLoadingChallenge) {
-                                    scope.launch {
-                                        val accepted = model.signIn(registration, password, captcha, remember)
-                                        if (!accepted) captcha = ""
-                                    }
-                                }
-                            },
-                            enabled = !model.isLoadingLogin && !model.isLoadingChallenge,
-                        )
+                    StageField(
+                        value = registration,
+                        onChange = { value -> registration = value.filter { !it.isWhitespace() } },
+                        label = "Registration number",
+                        icon = Icons.Filled.Badge,
+                        keyboard = KeyboardOptions(
+                            capitalization = KeyboardCapitalization.Characters,
+                            keyboardType = KeyboardType.Ascii,
+                            imeAction = ImeAction.Next,
+                        ),
+                    )
+                    Spacer(Modifier.height(Stage.space.md))
 
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Checkbox(
-                                checked = remember,
-                                onCheckedChange = { remember = it },
-                            )
-                            Column {
-                                Text(
-                                    "Remember on this device",
-                                    style = MaterialTheme.typography.bodyMedium,
+                    OutlinedTextField(
+                        value = password,
+                        onValueChange = { password = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Password", style = Stage.type.label) },
+                        leadingIcon = {
+                            Icon(Icons.Filled.Lock, contentDescription = null, tint = Stage.colors.icon)
+                        },
+                        trailingIcon = {
+                            IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                                Icon(
+                                    if (passwordVisible) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                                    contentDescription = if (passwordVisible) "Hide password" else "Show password",
+                                    tint = Stage.colors.icon,
                                 )
-                                Text(
-                                    "Stores your registration number and password in Android Keystore encryption.",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            }
+                        },
+                        singleLine = true,
+                        shape = Stage.shape.md,
+                        visualTransformation = if (passwordVisible) {
+                            VisualTransformation.None
+                        } else {
+                            PasswordVisualTransformation()
+                        },
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Password,
+                            imeAction = ImeAction.Done,
+                        ),
+                    )
+
+                    Spacer(Modifier.height(Stage.space.lg))
+                    Text("Portal image code", style = Stage.type.label, color = Stage.colors.text)
+                    Spacer(Modifier.height(Stage.space.sm))
+
+                    val bitmap = remember(challenge) {
+                        challenge?.let {
+                            runCatching {
+                                BitmapFactory.decodeByteArray(
+                                    it.captchaImageData, 0, it.captchaImageData.size,
+                                )?.asImageBitmap()
+                            }.getOrNull()
+                        }
+                    }
+                    StageCard {
+                        Box(Modifier.fillMaxWidth().height(104.dp)) {
+                            when {
+                                bitmap != null -> Image(
+                                    bitmap = bitmap!!,
+                                    contentDescription = "Portal captcha image",
+                                    modifier = Modifier.fillMaxWidth().height(100.dp).padding(Stage.space.sm),
+                                )
+                                model.isLoadingChallenge -> CircularProgressIndicator(
+                                    modifier = Modifier.align(Alignment.Center).size(20.dp),
+                                    strokeWidth = 2.dp,
+                                    color = Stage.colors.accent,
+                                )
+                                else -> Text(
+                                    "Portal image unavailable",
+                                    style = Stage.type.caption,
+                                    color = Stage.colors.text,
+                                    modifier = Modifier.align(Alignment.Center),
+                                )
+                            }
+                            IconButton(
+                                onClick = { scope.launch { model.refreshLoginChallenge() } },
+                                modifier = Modifier.align(Alignment.BottomEnd),
+                                enabled = !model.isLoadingChallenge,
+                            ) {
+                                Icon(
+                                    Icons.Filled.Refresh,
+                                    contentDescription = "Get a new portal image code",
+                                    tint = Stage.colors.accent,
                                 )
                             }
                         }
+                    }
 
-                        challenge?.takeIf { it.hasBrowserVerification }?.let {
-                            Spacer(Modifier.height(8.dp))
-                            NoticeCard(
-                                icon = Icons.Filled.Lock,
-                                title = "Browser check may be required",
-                                message = "The portal includes Google reCAPTCHA. If it refuses the image code, use the portal sign-in page so the browser check can run.",
-                            )
-                        }
-
-                        model.loginError?.let { error ->
-                            Spacer(Modifier.height(12.dp))
-                            Text(
-                                error,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.error,
-                            )
-                        }
-
-                        Spacer(Modifier.height(14.dp))
-                        Button(
-                            onClick = {
+                    Spacer(Modifier.height(Stage.space.md))
+                    CaptchaCodeField(
+                        value = captcha,
+                        onValueChange = { captcha = it },
+                        onDone = {
+                            if (!model.isLoadingLogin && !model.isLoadingChallenge) {
                                 scope.launch {
                                     val accepted = model.signIn(registration, password, captcha, remember)
                                     if (!accepted) captcha = ""
                                 }
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(52.dp),
-                            enabled = !model.isLoadingLogin && !model.isLoadingChallenge &&
-                                challenge != null && captcha.isNotEmpty(),
-                            shape = RoundedCornerShape(14.dp),
-                        ) {
-                            if (model.isLoadingLogin) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(18.dp),
-                                    strokeWidth = 2.dp,
-                                    color = MaterialTheme.colorScheme.onPrimary,
-                                )
-                                Spacer(Modifier.width(8.dp))
                             }
-                            Text(if (model.isLoadingLogin) "Signing in…" else "Sign in")
-                        }
-                        Spacer(Modifier.height(4.dp))
-                        TextButton(
-                            onClick = { showWebSignIn = true },
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text("Use the official portal sign-in page")
+                        },
+                        enabled = !model.isLoadingLogin && !model.isLoadingChallenge,
+                    )
+
+                    Spacer(Modifier.height(Stage.space.md))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(
+                            checked = remember,
+                            onCheckedChange = { remember = it },
+                        )
+                        Spacer(Modifier.width(Stage.space.sm))
+                        Column {
+                            Text(
+                                "Remember on this device",
+                                style = Stage.type.body,
+                                color = Stage.colors.textStrong,
+                            )
+                            Text(
+                                "Saved in Android Keystore encryption.",
+                                style = Stage.type.caption,
+                                color = Stage.colors.text,
+                            )
                         }
                     }
+
+                    if (challenge?.hasBrowserVerification == true) {
+                        Spacer(Modifier.height(Stage.space.md))
+                        StageMessage(
+                            title = "Browser check may be required",
+                            body = "The portal includes Google reCAPTCHA. If it refuses the image code, use the portal sign-in page so the browser check can run.",
+                            tone = StageTone.Warn,
+                            icon = Icons.Filled.Lock,
+                        )
+                    }
+
+                    model.loginError?.let { error ->
+                        Spacer(Modifier.height(Stage.space.md))
+                        StageMessage(
+                            title = "Sign-in did not succeed",
+                            body = error,
+                            tone = StageTone.Bad,
+                        )
+                    }
+
+                    Spacer(Modifier.height(Stage.space.lg))
+                    StageButton(
+                        text = if (model.isLoadingLogin) "Signing in…" else "Sign in",
+                        busy = model.isLoadingLogin,
+                        enabled = !model.isLoadingLogin && !model.isLoadingChallenge &&
+                            challenge != null && captcha.isNotEmpty(),
+                        onClick = {
+                            scope.launch {
+                                val accepted = model.signIn(registration, password, captcha, remember)
+                                if (!accepted) captcha = ""
+                            }
+                        },
+                    )
+                    Spacer(Modifier.height(Stage.space.sm))
+                    StageQuietButton(
+                        text = "Use the official portal sign-in page",
+                        onClick = { showWebSignIn = true },
+                    )
                 }
-
-                Spacer(Modifier.height(20.dp))
-                Text(
-                    "Captchas are for humans only. Portico never reads, solves, stores, or reuses the code. Your password goes directly to the university portal over HTTPS.",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 12.dp),
-                )
-                Spacer(Modifier.height(24.dp))
             }
+
+            Spacer(Modifier.height(Stage.space.lg))
+            Text(
+                "Captchas are for humans only. Portico never reads, solves, stores, or reuses the code. Your password goes directly to the university portal over HTTPS.",
+                style = Stage.type.caption,
+                color = Stage.colors.textFaint,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = Stage.space.md),
+            )
         }
     }
 }
 
 @Composable
-private fun LoginCaptchaCard(
-    challenge: LoginChallenge?,
-    isLoading: Boolean,
-    onRefresh: () -> Unit,
-) {
-    val bitmap = remember(challenge) {
-        challenge?.let {
-            runCatching {
-                BitmapFactory.decodeByteArray(it.captchaImageData, 0, it.captchaImageData.size)?.asImageBitmap()
-            }.getOrNull()
-        }
-    }
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(108.dp),
-        shape = RoundedCornerShape(14.dp),
-        color = Color.White,
-        border = androidx.compose.foundation.BorderStroke(
-            1.dp,
-            MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
-        ),
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            when {
-                bitmap != null -> Image(
-                    bitmap = bitmap,
-                    contentDescription = "Portal captcha image",
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(104.dp)
-                        .padding(6.dp),
-                    contentScale = ContentScale.Fit,
-                )
-                isLoading -> CircularProgressIndicator()
-                else -> Text(
-                    "Portal image unavailable",
-                    color = Color(0xFF444444),
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-            IconButton(
-                onClick = onRefresh,
-                modifier = Modifier.align(Alignment.BottomEnd),
-                enabled = !isLoading,
-            ) {
-                Icon(
-                    Icons.Filled.Refresh,
-                    contentDescription = "Get a new portal image code",
-                    tint = MaterialTheme.colorScheme.primary,
-                )
-            }
-            if (isLoading) {
-                LinearProgressIndicator(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .height(3.dp),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun CaptchaInputForLogin(
+private fun StageField(
     value: String,
-    onValueChange: (String) -> Unit,
-    onDone: () -> Unit,
-    enabled: Boolean,
+    onChange: (String) -> Unit,
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    keyboard: KeyboardOptions,
 ) {
-    com.salikkhan.portico.ui.components.CaptchaCodeField(
+    OutlinedTextField(
         value = value,
-        onValueChange = onValueChange,
-        onDone = onDone,
-        enabled = enabled,
+        onValueChange = onChange,
+        modifier = Modifier.fillMaxWidth(),
+        label = { Text(label, style = Stage.type.label) },
+        leadingIcon = { Icon(icon, contentDescription = null, tint = Stage.colors.icon) },
+        singleLine = true,
+        shape = Stage.shape.md,
+        keyboardOptions = keyboard,
     )
 }
 

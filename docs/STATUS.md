@@ -16,7 +16,7 @@ Gradle 9.8.2, Kotlin 2.2.10, JDK 25, Compose BOM 2026.09.00
 | 3 — Validation & docs | Complete | Simulator validation, dark mode/Dynamic Type/iPad checks, UI tests, README/Makefile, docs |
 | 4 — Portico release | Complete | Results credit/CGPA fix, ASCII captcha keypad, reCAPTCHA fallback classification, debug-only demo, unsigned Release IPA |
 | 5 — Android client | Implemented; live-gated | Kotlin/Jetpack Compose port of models, parsers, session, encrypted storage, native screens, WebView fallback, adaptive icon, unit and Compose UI tests |
-| 6 — Full native coverage (iOS) | Implemented; live-gated | Generic native page engine, portal menu discovery, confirmed in-app form submission, day-by-day attendance |
+| 6 — Full native coverage (both platforms) | Implemented; live-gated | Generic native page engine, portal menu discovery, confirmed in-app form submission, day-by-day attendance, stageshow design system on Android |
 
 Phase 1 was committed as `b6c7db9` (“Phase 1: portal discovery, models, parsers, and
 tests”). Phase 2 was committed as `b0ce61c` (“Phase 2: native SwiftUI app shell, session,
@@ -180,9 +180,11 @@ session. No write action was submitted. Verified:
     attendance pages, and the parser is exercised against those fixtures in the test suite.
     The remaining services are rendered by the same parser but have not been opened with a
     real account yet, and no form has been submitted to the live portal during validation.
-14. **The Android client does not yet have the generic native service pages or the daily
-    attendance grid.** The iOS client was completed first; the Android app still uses the
-    web fallback for those services.
+14. **The Android client now mirrors iOS.** Generic native service pages, portal menu
+    discovery, in-app form submission, human captcha on native forms, day-by-day
+    attendance, and the stageshow design language are all implemented. The 33 unit and
+    7 UI tests run on the API 37 emulator; live human verification is still needed for
+    the same signed-in flows as iOS.
 
 ## Safety status
 

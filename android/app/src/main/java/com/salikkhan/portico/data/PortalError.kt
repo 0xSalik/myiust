@@ -25,6 +25,20 @@ sealed class PortalError(message: String) : Exception(message) {
     data class Http(val code: Int) : PortalError("The portal returned an error ($code).")
     data class Unsupported(val feature: String) : PortalError("$feature is not available in the app yet.")
 
+    /** The portal temporarily blocks a client that asks too quickly. */
+    data class RateLimited(val untilMillis: Long? = null) : PortalError(message(untilMillis)) {
+        companion object {
+            private fun message(untilMillis: Long?): String {
+                if (untilMillis == null) {
+                    return "The portal is limiting requests right now. Wait a few minutes and try again. Nothing was submitted."
+                }
+                val minutes = maxOf(1, Math.ceil((untilMillis - System.currentTimeMillis()) / 60000.0).toInt())
+                val plural = if (minutes == 1) "" else "s"
+                return "The portal is limiting requests right now. Try again in about $minutes minute$plural. Nothing was submitted."
+            }
+        }
+    }
+
     val diagnosticCode: String
         get() = when (this) {
             SessionExpired -> "session-expired"
@@ -38,6 +52,7 @@ sealed class PortalError(message: String) : Exception(message) {
             is Parse -> "parse:$page:$reason"
             is Network -> "network"
             is Http -> "http:$code"
+            is RateLimited -> "rate-limited"
             is Unsupported -> "unsupported:$feature"
         }
 }

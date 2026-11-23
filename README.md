@@ -18,8 +18,9 @@ for sign-in and for the two destructive services Portico never submits.
   concurrency, SwiftData, Keychain, and one small dependency (`SwiftSoup`).
 - **iPhone and iPad.** Five tabs on iPhone; an adaptive sidebar on iPad and support for
   multiple windows, each with its own app model.
-- **Android too.** A Kotlin/Jetpack Compose client in `android/` ports the same portal
-  boundary, read-only screens, captcha rules, and write-form confirmations.
+- **Android too.** A Kotlin/Jetpack Compose client in `android/` is feature-for-feature
+  with iOS: every service native, day-by-day attendance, confirmed form submission,
+  the same captcha rules, and the same stageshow design language.
 - **Real portal data.** Native sign-in challenge, monthly and day-by-day attendance,
   results, fees, receipts, registration details, and service discovery.
 - **Every service is native.** The app reads the portal's own navigation menu, so it shows

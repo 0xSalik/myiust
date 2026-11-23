@@ -1,9 +1,11 @@
 # Portico for Android
 
 Native Kotlin/Jetpack Compose client for the IUST student portal. It mirrors the
-behavior of the existing SwiftUI app: portal pages are read natively where
-Portico has a parser, and the official portal page opens in a WebView for
-sign-in and unmodelled or write-heavy forms.
+iOS app feature for feature: every portal service is rendered natively, the
+portal's own forms are filled and submitted in the app, and only the destructive
+services stay on the official portal page. The interface uses the stageshow
+design language — one neutral family, one accent, quiet cards, a single dominant
+figure per screen — so both clients read as the same product.
 
 ## Build and run
 
@@ -76,12 +78,21 @@ Release asset verification:
 - Login page parsing, captcha image display, and a self-contained ASCII keypad
   (the image itself is untouched)
 - Dashboard/profile
-- Monthly attendance and the eligibility projection
+- Attendance by course and month, with the portal's day-by-day grid — the weekday
+  and full date are worked out from the session and shown beside each class count
 - Results with the human-solved captcha, credit-weighted calculated CGPA, and
   course component marks
 - Fees, balance, receipts, and receipt details
 - Registered courses
 - Awards and Courses for Exam read-only tables behind the portal's captcha
+- **Every other student service**: `PortalPageParser` reads the portal's values,
+  instructions, links, grids and controls into a native screen. `PortalMenuParser`
+  reads the portal's own navigation so the app uses the real service links.
+- Native forms send the portal's own fields after an explicit confirmation that
+  lists the values being sent. Passwords are never echoed back. A form that needs
+  a file upload points at the official page instead.
+- Forms that ask for an image code show the portal's captcha untouched and use
+  the same ASCII keypad.
 - Settings, cache clearing, and sign-out
 
 ## Fallback WebView
@@ -89,8 +100,15 @@ Release asset verification:
 `PortalWebScreen` opens the portal's own HTTPS page. It imports portal cookies
 from the native session before loading, and imports the cookies the portal sets
 after a human signs in. It does not inject JavaScript, fill fields, click
-buttons, or submit forms. "Cancel Bus" and other destructive pages show an
-explicit warning; the app never clicks or submits them.
+buttons, or submit forms. **Cancel Bus and Cancel Hostel** always show a
+destructive confirmation and open the official page; the app never submits
+them, and `submitServicePage` refuses any `cancel` route even by mistake.
+
+The portal limits fast readers. The session paces requests at least 1.2 s apart
+and caps them at 24 a minute, recognises `/Blocked.aspx`, reads its `until`
+timestamp, and waits instead of retrying into a longer block. A monthly sweep
+keeps the courses it has already read, and a day-by-day grid is cached per course
+and month so re-opening a month costs no request.
 
 Captchas remain human-solved. The app never reads, OCRs, solves, replays, or
 outsources a captcha, and never writes captcha images or text to storage or
@@ -113,14 +131,14 @@ logs.
 
 ## Verification
 
-Validated on **2026-11-04** with Android Studio's JBR 25 on the
+Validated on **2026-11-23** with Android Studio's JBR 25 on the
 `Medium_Phone_API_37.0` emulator (API 37).
 
 | Check | Result |
 |---|---|
 | Debug and release builds | `:app:assembleDebug` and `:app:assembleRelease` succeed |
-| Parser/session unit tests | `:app:testDebugUnitTest` — 11 tests, 0 failures |
-| Compose UI tests | `:app:connectedDebugAndroidTest` — 4 tests, 0 failures |
+| Parser/session unit tests | `:app:testDebugUnitTest` — 33 tests, 0 failures |
+| Compose UI tests | `:app:connectedDebugAndroidTest` — 7 tests, 0 failures |
 | Lint | `:app:lintDebug` — 0 errors, 5 warnings (4 dependency-update notices, 1 adaptive-icon folder notice) |
 | Runtime | Debug APK installs and launches; live login captcha renders; WebView fallback renders the official login page |
 | Signed beta APK | `apksigner verify` passes; downloaded release asset installs and launches on API 37 (versionCode 2, versionName 0.0.2) |
@@ -128,12 +146,16 @@ Validated on **2026-11-04** with Android Studio's JBR 25 on the
 
 The unit tests use sanitized HTML fixtures copied from `synthetic test HTML/` and
 cover login parsing/classification, profile, registration, attendance and monthly
-counts, projections, results (including component marks and CGPA), fees and
-receipts, captcha form prefill, cookie matching, and WebForms encoding.
+counts, daily attendance and weekdays, projections, results (including component
+marks and CGPA), fees and receipts, captcha form prefill, cookie matching,
+WebForms encoding, rate-limit detection, menu discovery, and every page-parsing
+regression found on the live portal (hidden fields, validators, grids with row
+buttons, captcha forms, instructions and documents).
 
-The Compose tests cover signed-in navigation and screenshots, confirmation
-dialogs for write services, the destructive Cancel Bus warning, and ASCII
-captcha keypad input/backspace. Their fictional state lives only in
+The Compose tests cover the login screen, signed-in navigation and screenshots
+for every major screen, tapping a month into its day-by-day grid, native form
+rendering and submission confirmation, destructive Cancel Bus and Cancel Hostel
+warnings, the read-only portal page, and ASCII captcha keypad input/backspace. Their fictional state lives only in
 `app/src/androidTest`; it is never packaged into the app or release APK. Screenshot
 files are written to the app-specific external directory and are not committed.
 
@@ -178,10 +200,12 @@ their own account.
 
 ```
 android/app/src/main/java/com/salikkhan/portico/
-  AppModel.kt                 session lifecycle, cache, captcha orchestration
+  AppModel.kt                 session lifecycle, cache, native pages, daily attendance
+  ServicePageState.kt         in-memory state for native forms
   data/                       models, parsers, session, encrypted storage
+  ui/theme/                   stageshow tokens: Stage colours, shape, space, type
+  ui/components/Stage.kt      card, row, figure, meter, pill, button, table parts
   ui/                         navigation, screens, captcha dialog, WebView
-  ui/theme/                   Material 3 brand theme
 android/app/src/test/         parser and session unit tests
 android/app/src/androidTest/  Compose UI tests and fictional fixtures (not packaged)
 ```

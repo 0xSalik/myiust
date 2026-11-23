@@ -25,6 +25,11 @@ import com.salikkhan.portico.data.RegistrationSnapshot
 import com.salikkhan.portico.data.ResultsSnapshot
 import com.salikkhan.portico.data.SessionVault
 import com.salikkhan.portico.data.StoredCookie
+import com.salikkhan.portico.data.AttendanceDaily
+import com.salikkhan.portico.data.AttendanceMonthOption
+import com.salikkhan.portico.data.Course
+import com.salikkhan.portico.data.PortalAction
+import com.salikkhan.portico.data.ServiceItem
 import com.salikkhan.portico.data.StoredCredentials
 import com.salikkhan.portico.data.WebCookieBridge
 import kotlinx.coroutines.Dispatchers
@@ -87,6 +92,26 @@ class AppModel(application: Application) : AndroidViewModel(application) {
     var fees by mutableStateOf<FeeStatement?>(null)
         internal set
     var registration by mutableStateOf<RegistrationSnapshot?>(null)
+        internal set
+
+    /** Generic native pages, keyed by service route. */
+    var servicePages by mutableStateOf<Map<String, ServicePageState>>(emptyMap())
+        internal set
+
+    /** Captcha images for native forms that ask for a portal code. */
+    var serviceCaptchaImages by mutableStateOf<Map<String, ByteArray>>(emptyMap())
+        internal set
+
+    /** The portal's month filters for the attendance session. */
+    var attendanceMonths by mutableStateOf<List<AttendanceMonthOption>>(emptyList())
+        internal set
+
+    /** Day-by-day attendance, keyed by course and month. */
+    var dailyAttendance by mutableStateOf<Map<String, AttendanceDaily>>(emptyMap())
+        internal set
+    var isLoadingDaily by mutableStateOf(false)
+        internal set
+    var dailyError by mutableStateOf<String?>(null)
         internal set
 
     var sessionName by mutableStateOf<String?>(null)
@@ -384,6 +409,98 @@ class AppModel(application: Application) : AndroidViewModel(application) {
     }
 
     // MARK: - Attendance
+
+    // MARK: - Daily attendance
+
+    suspend fun loadAttendanceMonthsIfNeeded() {
+        if (phase != AppPhase.SignedIn || attendanceMonths.isNotEmpty()) return
+        attendanceMonths = runCatching { client.attendanceMonthOptions(sessionName) }.getOrDefault(emptyList())
+    }
+
+    /** Reading a month again must not ask the portal again. */
+    suspend fun loadDailyAttendance(
+        course: Course,
+        session: String,
+        month: AttendanceMonthOption,
+        force: Boolean = false,
+    ) {
+        if (phase != AppPhase.SignedIn || isLoadingDaily) return
+        val key = dailyKey(course.id, month.label)
+        if (!force && dailyAttendance.containsKey(key)) return
+        isLoadingDaily = true
+        dailyError = null
+        try {
+            val daily = client.attendanceDaily(course, session, month)
+            dailyAttendance = dailyAttendance + (key to daily)
+        } catch (error: Throwable) {
+            if (consumeSessionExpiry(error)) return
+            dailyError = readable(error)
+        } finally {
+            isLoadingDaily = false
+        }
+    }
+
+    // MARK: - Generic native service pages
+
+    fun serviceState(route: String): ServicePageState = servicePages[route] ?: ServicePageState()
+
+    suspend fun loadServicePage(item: ServiceItem, force: Boolean = false) {
+        if (phase != AppPhase.SignedIn) return
+        val existing = servicePages[item.route]
+        if (!force && existing?.page != null && existing.error == null) return
+        if (existing?.isLoading == true) return
+        servicePages = servicePages + (item.route to (existing ?: ServicePageState()).copy(isLoading = true, error = null))
+        try {
+            val page = client.portalPage(item.resolvedRoute)
+            servicePages = servicePages + (item.route to ServicePageState(page = page, values = initialValues(page)))
+            serviceCaptchaImages = serviceCaptchaImages - item.route
+            if (page.hasCaptcha) loadServiceCaptcha(item)
+        } catch (error: Throwable) {
+            if (consumeSessionExpiry(error)) return
+            servicePages = servicePages + (item.route to (existing ?: ServicePageState()).copy(isLoading = false, error = readable(error)))
+        }
+    }
+
+    /** Loads the portal's captcha image for a native form. */
+    suspend fun loadServiceCaptcha(item: ServiceItem) {
+        val page = servicePages[item.route]?.page ?: return
+        val url = page.captchaImageURL ?: return
+        try {
+            val data = client.portalImage(url)
+            serviceCaptchaImages = serviceCaptchaImages + (item.route to data)
+        } catch (error: Throwable) {
+            if (consumeSessionExpiry(error)) return
+            val state = serviceState(item.route)
+            servicePages = servicePages + (item.route to state.copy(error = readable(error)))
+        }
+    }
+
+    fun setServiceValue(route: String, name: String, value: String) {
+        val state = serviceState(route)
+        servicePages = servicePages + (route to state.copy(values = state.values + (name to value)))
+    }
+
+    /** Submits a native page's form. The caller must confirm first. */
+    suspend fun submitServicePage(item: ServiceItem, action: PortalAction) {
+        // Destructive services never reach the native surface, and the app never
+        // posts to a cancel route, whatever the page asks for.
+        if (item.isDestructive || item.resolvedRoute.lowercase().contains("cancel")) return
+        val state = servicePages[item.route] ?: return
+        val page = state.page ?: return
+        servicePages = servicePages + (item.route to state.copy(isSubmitting = true, error = null))
+        try {
+            val values = submissionValues(page, state.values)
+            val result = client.submitPortalPage(page, values, action)
+            servicePages = servicePages + (item.route to ServicePageState(
+                page = result,
+                values = initialValues(result),
+                resultNotice = result.notices.firstOrNull() ?: "The portal accepted the request.",
+            ))
+        } catch (error: Throwable) {
+            if (consumeSessionExpiry(error)) return
+            servicePages = servicePages + (item.route to state.copy(isSubmitting = false, error = readable(error)))
+        }
+    }
 
     suspend fun loadAttendanceIfNeeded() {
         if (phase != AppPhase.SignedIn) return
@@ -703,6 +820,11 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         registration = null
         sessionName = null
         availableSessions = emptyList()
+        servicePages = emptyMap()
+        serviceCaptchaImages = emptyMap()
+        attendanceMonths = emptyList()
+        dailyAttendance = emptyMap()
+        dailyError = null
         homeError = null
         attendanceError = null
         feesError = null

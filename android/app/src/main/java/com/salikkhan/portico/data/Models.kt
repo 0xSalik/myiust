@@ -287,8 +287,23 @@ data class ServiceItem(
     val kind: ServiceKind = ServiceKind.WebForm,
     val icon: String = "grid",
     val subtitle: String? = null,
+    val behavior: ServiceBehavior = defaultBehavior(kind),
+    /** Destructive services keep the official page and the extra warning. */
+    val isDestructive: Boolean = false,
+    val note: String? = null,
+    /** The portal's own link for this service, learned from its menu. */
+    val liveRoute: String? = null,
 ) {
     val id: String get() = if (route.isEmpty()) title else route
+
+    /** The address the app opens for this service. */
+    val resolvedRoute: String get() = liveRoute ?: route
+}
+
+private fun defaultBehavior(kind: ServiceKind): ServiceBehavior = when (kind) {
+    ServiceKind.Attendance, ServiceKind.Results, ServiceKind.Fees, ServiceKind.Profile -> ServiceBehavior.Dedicated
+    ServiceKind.External -> ServiceBehavior.External
+    ServiceKind.WebForm, ServiceKind.Fallback -> ServiceBehavior.WebPage
 }
 
 object ServiceCatalog {
@@ -305,54 +320,128 @@ object ServiceCatalog {
 
     val all: List<ServiceItem> = listOf(
         ServiceItem("Attendance", "/Services/Atnd_ViewMonthlyAttendance", "Registration", ServiceKind.Attendance, "calendar"),
-        ServiceItem("Registered Courses", "/Services/RegistrationDetails", "Registration", icon = "list"),
-        ServiceItem("Semester Registration", "/Services/RegistrationForm", "Registration", icon = "seal"),
-        ServiceItem("Re-Registration", "/Services/ReRegistration", "Registration", icon = "refresh"),
-        ServiceItem("View Lecture Plan", "/Services/ls-view-lecture-plan", "Registration", icon = "book"),
-        ServiceItem("Acknowledge Lectures", "/Services/ls-acknowledge-lecture-plan", "Registration", icon = "check"),
+        ServiceItem("Registered Courses", "/Services/RegistrationDetails", "Registration", icon = "list", behavior = ServiceBehavior.Dedicated),
+        ServiceItem("Semester Registration", "/Services/RegistrationForm", "Registration", icon = "seal", behavior = ServiceBehavior.NativeForm, note = "Submits the portal form after your confirmation."),
+        ServiceItem("Re-Registration", "/Services/ReRegistration", "Registration", icon = "refresh", behavior = ServiceBehavior.NativeForm),
+        ServiceItem("View Lecture Plan", "/Services/ls-view-lecture-plan", "Registration", icon = "book", behavior = ServiceBehavior.NativePage),
+        ServiceItem("Acknowledge Lectures", "/Services/ls-acknowledge-lecture-plan", "Registration", icon = "check", behavior = ServiceBehavior.NativeForm),
         ServiceItem("E-Content", "https://iust.ac.in/Index/E-Contents.aspx", "Registration", ServiceKind.External, "globe"),
 
         ServiceItem("Results", "/Services/Results", "Examination", ServiceKind.Results, "chart"),
-        ServiceItem("Awards", "/Services/Awards", "Examination", icon = "rosette"),
-        ServiceItem("Re-Evaluation Form", "/Services/ReEvaluationNew", "Examination", icon = "document"),
-        ServiceItem("Courses for Exam", "/Services/CoursesForExam", "Examination", icon = "checklist"),
+        ServiceItem("Awards", "/Services/Awards", "Examination", icon = "rosette", behavior = ServiceBehavior.Dedicated),
+        ServiceItem("Re-Evaluation Form", "/Services/ReEvaluationNew", "Examination", icon = "document", behavior = ServiceBehavior.NativeForm),
+        ServiceItem("Courses for Exam", "/Services/CoursesForExam", "Examination", icon = "checklist", behavior = ServiceBehavior.Dedicated),
 
-        ServiceItem("Transport Apply", "/Services/TransportApplication", "Facilities", icon = "bus"),
-        ServiceItem("Transport Consent", "/Services/TransportConsentForm", "Facilities", icon = "signature"),
-        ServiceItem("Route Change", "/Services/TransportRouteChangeForm", "Facilities", icon = "swap"),
-        ServiceItem("Cancel Bus", "/Services/TransportCancelForm", "Facilities", icon = "cancel"),
-        ServiceItem("Hostel Apply", "/Services/HostelApplicationForm", "Facilities", icon = "building"),
-        ServiceItem("Hostel Consent", "/Services/HostelConsentform", "Facilities", icon = "signature"),
-        ServiceItem("Cancel Hostel", "/Services/HostelCancelForm", "Facilities", icon = "cancel"),
-        ServiceItem("Library Membership", "/Services/LibraryMembershipApply", "Facilities", icon = "library"),
-        ServiceItem("Reprint Membership", "/Services/LibraryMembershipReprint", "Facilities", icon = "printer"),
-        ServiceItem("Vehicle Pass", "/Services/VehicleParking", "Facilities", icon = "car"),
+        ServiceItem("Transport Apply", "/Services/TransportApplication", "Facilities", icon = "bus", behavior = ServiceBehavior.NativeForm),
+        ServiceItem("Transport Consent", "/Services/TransportConsentForm", "Facilities", icon = "signature", behavior = ServiceBehavior.NativeForm),
+        ServiceItem("Route Change", "/Services/TransportRouteChangeForm", "Facilities", icon = "swap", behavior = ServiceBehavior.NativeForm),
+        ServiceItem("Cancel Bus", "/Services/TransportCancelForm", "Facilities", icon = "cancel", behavior = ServiceBehavior.WebPage, isDestructive = true, note = "Opens the official page with a warning. Portico never submits it."),
+        ServiceItem("Hostel Apply", "/Services/HostelApplicationForm", "Facilities", icon = "building", behavior = ServiceBehavior.NativeForm),
+        ServiceItem("Hostel Consent", "/Services/HostelConsentform", "Facilities", icon = "signature", behavior = ServiceBehavior.NativeForm),
+        ServiceItem("Cancel Hostel", "/Services/HostelCancelForm", "Facilities", icon = "cancel", behavior = ServiceBehavior.WebPage, isDestructive = true, note = "Opens the official page with a warning. Portico never submits it."),
+        ServiceItem("Library Membership", "/Services/LibraryMembershipApply", "Facilities", icon = "library", behavior = ServiceBehavior.NativeForm),
+        ServiceItem("Reprint Membership", "/Services/LibraryMembershipReprint", "Facilities", icon = "printer", behavior = ServiceBehavior.NativeForm),
+        ServiceItem("Vehicle Pass", "/Services/VehicleParking", "Facilities", icon = "car", behavior = ServiceBehavior.NativeForm),
 
         ServiceItem("Pending Dues", "/Services/AccountDetails", "Payment", ServiceKind.Fees, "rupee"),
         ServiceItem("Fee Receipts", "/Services/PaymentReceipt", "Payment", ServiceKind.Fees, "receipt"),
-        ServiceItem("Security Deposit", "/Services/StudentBankAccountDetails", "Payment", icon = "bank"),
+        ServiceItem("Security Deposit", "/Services/StudentBankAccountDetails", "Payment", icon = "bank", behavior = ServiceBehavior.NativePage),
 
-        ServiceItem("Student Feedback", "/Services/StudentFeedbackForm", "Feedback", icon = "feedback"),
-        ServiceItem("Feedback Questionnaire", "/Services/Downloads/FeedbackStudent_2025.pdf", "Feedback", ServiceKind.External, "document"),
+        ServiceItem("Student Feedback", "/Services/StudentFeedbackForm", "Feedback", icon = "feedback", behavior = ServiceBehavior.NativeForm),
+        ServiceItem("Feedback Questionnaire", "https://studentservice.iust.ac.in/Services/Downloads/FeedbackStudent_2025.pdf", "Feedback", ServiceKind.External, "document", subtitle = "PDF from the portal"),
 
-        ServiceItem("Compose Grievance", "/Services/GrievanceCompose", "Grievances", icon = "edit"),
-        ServiceItem("Grievance Inbox", "/Services/GrievanceRedressal", "Grievances", icon = "inbox"),
+        ServiceItem("Compose Grievance", "/Services/GrievanceCompose", "Grievances", icon = "edit", behavior = ServiceBehavior.NativeForm),
+        ServiceItem("Grievance Inbox", "/Services/GrievanceRedressal", "Grievances", icon = "inbox", behavior = ServiceBehavior.NativePage),
 
-        ServiceItem("NSS Membership", "/Services/nss-membership-apply", "Student", icon = "people"),
-        ServiceItem("Research", "/Services/RS_ResearchDefault", "Student", icon = "atom"),
-        ServiceItem("Student Aid Fund", "/Services/AID_StudentAidFundInstruction", "Student", icon = "heart"),
-        ServiceItem("Academic Bank of Credits", "/Services/Abc", "Student", icon = "bank"),
-        ServiceItem("Particular Correction", "/Services/NameChange", "Student", icon = "edit"),
-        ServiceItem("PAN Details", "/Services/PANDetails", "Student", icon = "id"),
-        ServiceItem("Examination", "/Services/Examination", "Student", icon = "school"),
+        ServiceItem("NSS Membership", "/Services/nss-membership-apply", "Student", icon = "people", behavior = ServiceBehavior.NativeForm),
+        ServiceItem("Research", "/Services/RS_ResearchDefault.aspx", "Student", icon = "atom", behavior = ServiceBehavior.NativePage, note = "Only enabled for research scholars."),
+        ServiceItem("Student Aid Fund", "/Services/AID_StudentAidFundInstruction", "Student", icon = "heart", behavior = ServiceBehavior.NativePage),
+        ServiceItem("Academic Bank of Credits", "/Services/Abc", "Student", icon = "bank", behavior = ServiceBehavior.NativePage),
+        ServiceItem("Particular Correction", "/Services/NameChange", "Student", icon = "edit", behavior = ServiceBehavior.NativeForm),
+        ServiceItem("PAN Details", "/Services/PANDetails", "Student", icon = "id", behavior = ServiceBehavior.NativePage),
+        ServiceItem("Examination", "/Services/Examination", "Student", icon = "school", behavior = ServiceBehavior.NativePage),
 
-        ServiceItem("Change Password", "/Account/ManagePassword", "Account", icon = "key"),
+        ServiceItem("Change Password", "/Account/ManagePassword", "Account", icon = "key", behavior = ServiceBehavior.NativeForm, note = "Submits the portal form after your confirmation."),
         ServiceItem("Profile", "portico://profile", "Account", ServiceKind.Profile, "person"),
     )
 
-    fun grouped(): List<Pair<String, List<ServiceItem>>> = groups.mapNotNull { group ->
-        val items = all.filter { it.group == group }
-        if (items.isEmpty()) null else group to items
+    fun grouped(): List<Pair<String, List<ServiceItem>>> = grouped(all)
+
+    fun grouped(items: List<ServiceItem>): List<Pair<String, List<ServiceItem>>> {
+        val order = groups.toMutableList()
+        for (item in items) if (!order.contains(item.group)) order.add(item.group)
+        return order.mapNotNull { group ->
+            val groupItems = items.filter { it.group == group }
+            if (groupItems.isEmpty()) null else group to groupItems
+        }
+    }
+
+    fun itemFor(route: String): ServiceItem? = all.firstOrNull { it.route == route }
+
+    /** Portal captions that differ from the catalog's own wording. */
+    private val menuAliases = mapOf(
+        "Transport Apply" to listOf("Apply New"),
+        "Hostel Apply" to listOf("Apply New"),
+        "Transport Consent" to listOf("Consent Form"),
+        "Hostel Consent" to listOf("Consent Form"),
+        "Library Membership" to listOf("Library Membership Form"),
+        "Reprint Membership" to listOf("Reprint Membership Form"),
+        "Student Feedback" to listOf("FeedBack", "Feedback"),
+        "Grievance Inbox" to listOf("Grievance Redressal"),
+        "Fee Receipts" to listOf("Receipts", "Download Fee Receipt"),
+    )
+
+    private fun menuMatch(item: ServiceItem, menu: List<PortalMenuParser.Item>): PortalMenuParser.Item? {
+        val aliases = menuAliases[item.title].orEmpty()
+        val candidates = menu.filter { entry ->
+            entry.title.equals(item.title, ignoreCase = true) ||
+                aliases.any { entry.title.equals(it, ignoreCase = true) }
+        }
+        if (candidates.isEmpty()) return null
+        if (candidates.size == 1) return candidates.first()
+        // Two services can share a caption ("Apply New"); the group decides.
+        val words = item.title.lowercase(java.util.Locale.ROOT).split(" ")
+        return candidates.firstOrNull { entry ->
+            val group = entry.group.lowercase(java.util.Locale.ROOT)
+            words.any { it.length > 3 && group.contains(it) }
+        } ?: candidates.first()
+    }
+
+    private fun catalogGroup(menuGroup: String): String {
+        val segments = menuGroup.split("·").map { it.trim() }.filter { it.isNotEmpty() }
+        segments.reversed().firstOrNull { groups.contains(it) }?.let { return it }
+        segments.firstOrNull { groups.contains(it) }?.let { return it }
+        return segments.firstOrNull() ?: menuGroup
+    }
+
+    /**
+     * Matches the catalog with the portal's own menu, so services use the real
+     * links and anything new the portal offers still appears.
+     */
+    fun resolved(menu: List<PortalMenuParser.Item>, baseURL: String): List<ServiceItem> {
+        val items = all.toMutableList()
+        val used = mutableSetOf<String>()
+        for (index in items.indices) {
+            val match = menuMatch(items[index], menu) ?: continue
+            used.add(match.href)
+            DOM.absoluteURL(match.href, baseURL)?.let { items[index] = items[index].copy(liveRoute = it) }
+        }
+        for (entry in menu) {
+            if (used.contains(entry.href) || entry.isExternal) continue
+            val absolute = DOM.absoluteURL(entry.href, baseURL) ?: continue
+            val destructive = entry.title.lowercase(java.util.Locale.ROOT).contains("cancel")
+            items.add(
+                ServiceItem(
+                    title = entry.title,
+                    route = absolute,
+                    group = catalogGroup(entry.group),
+                    icon = if (destructive) "cancel" else "grid",
+                    behavior = if (destructive) ServiceBehavior.WebPage else ServiceBehavior.NativePage,
+                    isDestructive = destructive,
+                ),
+            )
+        }
+        return items
     }
 }
 

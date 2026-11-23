@@ -120,7 +120,21 @@ data class AttendanceFormDescriptor(
     val submitValue: String,
     val hfSessionField: String = "ctl00\$cphMain\$hfSession",
     val hfSectionField: String = "ctl00\$cphMain\$hfSection",
-)
+    val monthOptions: List<AttendanceMonthOption> = emptyList(),
+    /** The portal's "Daily Attendance" postback button, once results are shown. */
+    val dailyButtonField: String? = null,
+    val dailyButtonValue: String = "Daily Attendance",
+) {
+    fun monthOption(label: String): AttendanceMonthOption? {
+        val target = label.trim().lowercase(java.util.Locale.ROOT)
+        return monthOptions.firstOrNull { it.label.trim().lowercase(java.util.Locale.ROOT) == target }
+    }
+
+    fun monthOptionForShort(short: String): AttendanceMonthOption? {
+        val target = short.trim().uppercase(java.util.Locale.ROOT)
+        return monthOptions.firstOrNull { it.shortLabel == target }
+    }
+}
 
 object AttendanceParser {
     fun formDescriptor(html: String): AttendanceFormDescriptor? {
@@ -131,19 +145,110 @@ object AttendanceParser {
         }
         val session = DOM.byId(document, "cphMain_dlSession") ?: return null
         val courses = DOM.byId(document, "cphMain_dlCourses") ?: return null
-        val monthFields = DOM.select(document, "table#cphMain_dlMonth input[type=checkbox]")
-            .map { DOM.attr(it, "name") }
-            .filter { it.isNotEmpty() }
+        val checkboxes = DOM.select(document, "table#cphMain_dlMonth input[type=checkbox]")
+        val monthFields = checkboxes.map { DOM.attr(it, "name") }.filter { it.isNotEmpty() }
+        val monthOptions = checkboxes.mapNotNull { checkbox ->
+            val field = DOM.attr(checkbox, "name")
+            if (field.isEmpty()) return@mapNotNull null
+            AttendanceMonthOption(monthLabel(checkbox, document), field)
+        }
         val submits = DOM.select(document, "input[type=submit]")
         val submit = submits.firstOrNull { DOM.attr(it, "id").lowercase().contains("btngetdetails") }
             ?: submits.firstOrNull()
             ?: return null
+        val daily = submits.firstOrNull { DOM.attr(it, "id").lowercase().contains("btndailyattendance") }
         return AttendanceFormDescriptor(
             sessionField = DOM.attr(session, "name"),
             courseField = DOM.attr(courses, "name"),
             monthFields = monthFields,
             submitField = DOM.attr(submit, "name"),
             submitValue = DOM.attr(submit, "value").ifEmpty { "Get Details" },
+            monthOptions = monthOptions,
+            dailyButtonField = daily?.let { DOM.attr(it, "name") },
+            dailyButtonValue = daily?.let { DOM.attr(it, "value").ifEmpty { "Daily Attendance" } } ?: "Daily Attendance",
+        )
+    }
+
+    /** The month checkbox caption, taken from its `<label for>` element. */
+    private fun monthLabel(checkbox: Element, document: Document): String {
+        val id = DOM.attr(checkbox, "id")
+        if (id.isNotEmpty()) {
+            for (label in DOM.select(document, "label")) {
+                if (DOM.attr(label, "for") != id) continue
+                val text = DOM.normalized(DOM.text(label))
+                if (text.isNotEmpty()) return text
+            }
+        }
+        return DOM.normalized(DOM.text(checkbox.previousElementSibling()))
+    }
+
+    /**
+     * The portal's daily grid for one course and month: `SNo`, `RollNo`, one
+     * column per date that had a class, and `Total`.
+     */
+    fun parseDailyPage(
+        html: String,
+        course: Course? = null,
+        session: String? = null,
+        month: String? = null,
+    ): AttendanceDaily {
+        val document = DOM.document(html)
+        val table = DOM.byId(document, "cphMain_grdList")
+            ?: throw PortalError.Parse("daily attendance", "grid")
+        val rows = DOM.directRows(table)
+        val headerIndex = rows.indexOfFirst { DOM.select(it, "th").isNotEmpty() }
+        if (headerIndex < 0) throw PortalError.Parse("daily attendance", "header")
+        val headers = DOM.cellTexts(rows[headerIndex]).map { DOM.normalized(it).uppercase(java.util.Locale.ROOT) }
+        val dataRow = rows.drop(headerIndex + 1).firstOrNull { DOM.directCells(it).isNotEmpty() }
+            ?: throw PortalError.Parse("daily attendance", "row")
+        val cells = DOM.cellTexts(dataRow)
+
+        val days = mutableListOf<AttendanceDay>()
+        var total: Int? = null
+        var rollNumber = ""
+        headers.forEachIndexed { offset, header ->
+            if (offset >= cells.size) return@forEachIndexed
+            val cell = DOM.normalized(cells[offset])
+            when {
+                header == "TOTAL" || header == "TOTALCLASSES" -> total = DOM.integer(cell)
+                header == "ROLLNO" || header == "ROLL NO" -> rollNumber = cell
+                header == "SNO" || header == "S NO" || header == "SR NO" -> Unit
+                else -> {
+                    val day = DOM.integer(header) ?: return@forEachIndexed
+                    if (day in 1..31) days.add(AttendanceDay(day, cell))
+                }
+            }
+        }
+
+        val hiddenSession = DOM.normalized(DOM.attr(DOM.byId(document, "cphMain_hfSession"), "value"))
+        val hiddenCourse = DOM.normalized(DOM.attr(DOM.byId(document, "cphMain_hfCrsId"), "value"))
+        val hiddenMonth = DOM.normalized(DOM.attr(DOM.byId(document, "cphMain_hfForTheMonth"), "value"))
+        val resolvedMonth = month ?: hiddenMonth
+        val monthNumber = AttendanceMonthOption.monthNumberFor(resolvedMonth) ?: hiddenMonth.toIntOrNull()
+        val resolvedSession = session ?: hiddenSession
+
+        // The grid prints day numbers only; the session gives the year.
+        val dated = if (monthNumber != null) {
+            days.map {
+                AttendanceDay(
+                    it.day, it.value,
+                    AttendanceCalendar.weekday(it.day, monthNumber, resolvedSession),
+                    AttendanceCalendar.dateLabel(it.day, monthNumber, resolvedSession),
+                )
+            }
+        } else {
+            days
+        }
+
+        return AttendanceDaily(
+            courseId = course?.id ?: hiddenCourse,
+            courseName = course?.name ?: "",
+            session = resolvedSession,
+            month = resolvedMonth,
+            monthNumber = monthNumber,
+            days = dated.sortedBy { it.day },
+            total = total,
+            rollNumber = rollNumber,
         )
     }
 

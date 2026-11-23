@@ -147,7 +147,13 @@ class LivePortalClient(
                 programme = profile.programme.ifEmpty { registration.programme },
             )
         }
-        return DashboardSnapshot(profile = profile, services = ServiceCatalog.all, balanceText = balance)
+        // The portal's own menu supplies the real address of every service.
+        val menu = PortalMenuParser.items(account.text)
+        return DashboardSnapshot(
+            profile = profile,
+            services = ServiceCatalog.resolved(menu, url("/Services/").toString()),
+            balanceText = balance,
+        )
     }
 
     suspend fun registrationDetails(sessionName: String? = null): RegistrationSnapshot {
@@ -233,9 +239,14 @@ class LivePortalClient(
                 values = values,
                 submit = descriptor.submitField to descriptor.submitValue,
             )
-            val page = session.request(
-                PortalRequest.postForm(httpUrl(currentURL), fields),
-            )
+            val page = try {
+                session.request(PortalRequest.postForm(httpUrl(currentURL), fields))
+            } catch (error: PortalError) {
+                // The portal limits how quickly pages can be read. Keep the
+                // courses already read rather than losing the whole screen.
+                if (error is PortalError.RateLimited && snapshots.isNotEmpty()) break
+                throw error
+            }
             snapshots.add(
                 AttendanceParser.parseCoursePage(
                     html = page.text,
@@ -262,6 +273,184 @@ class LivePortalClient(
 
         if (snapshots.isEmpty()) throw PortalError.Parse("attendance", "no rows")
         return AttendanceOverview(snapshots, required)
+    }
+
+    // MARK: - Daily attendance
+
+    /** The month filters the portal offers for a session. */
+    suspend fun attendanceMonthOptions(sessionName: String? = null): List<AttendanceMonthOption> {
+        val response = session.request(PortalRequest.get(url("/Services/Atnd_ViewMonthlyAttendance")))
+        var html = response.text
+        var descriptor = AttendanceParser.formDescriptor(html)
+            ?: throw PortalError.Parse("attendance", "form")
+        val selected = AttendanceParser.selectedSession(html)
+        if (sessionName != null && selected != sessionName) {
+            val state = PageState.extract(html, response.finalURL)
+            val fields = PostBack.body(
+                pageState = state,
+                values = mapOf(
+                    descriptor.sessionField to sessionName,
+                    descriptor.hfSessionField to sessionName,
+                ),
+                eventTarget = descriptor.sessionField,
+            )
+            val switched = session.request(PortalRequest.postForm(httpUrl(response.finalURL), fields))
+            html = switched.text
+            descriptor = AttendanceParser.formDescriptor(html)
+                ?: throw PortalError.Parse("attendance", "form after session")
+        }
+        return descriptor.monthOptions
+    }
+
+    /**
+     * The portal's day-by-day attendance for one course and one month.
+     *
+     * The portal only offers this when a single month filter is selected. The
+     * flow is the browser's: post the monthly form with one month checked and
+     * "Get Details", then post it again with the portal's "Daily Attendance"
+     * button, which answers with the daily grid.
+     */
+    suspend fun attendanceDaily(
+        course: Course,
+        sessionName: String,
+        month: AttendanceMonthOption,
+    ): AttendanceDaily {
+        val page = session.request(PortalRequest.get(url("/Services/Atnd_ViewMonthlyAttendance")))
+        var html = page.text
+        var state = PageState.extract(html, page.finalURL)
+        var descriptor = AttendanceParser.formDescriptor(html)
+            ?: throw PortalError.Parse("attendance", "form")
+
+        val selected = AttendanceParser.selectedSession(html)
+        if (selected != sessionName) {
+            val fields = PostBack.body(
+                pageState = state,
+                values = mapOf(
+                    descriptor.sessionField to sessionName,
+                    descriptor.hfSessionField to sessionName,
+                ),
+                eventTarget = descriptor.sessionField,
+            )
+            val switched = session.request(PortalRequest.postForm(httpUrl(page.finalURL), fields))
+            html = switched.text
+            state = PageState.extract(html, switched.finalURL)
+            descriptor = AttendanceParser.formDescriptor(html)
+                ?: throw PortalError.Parse("attendance", "form after session")
+        }
+
+        val resolvedCourse = AttendanceParser.courses(html).firstOrNull { it.id == course.id } ?: course
+        val monthField = descriptor.monthOption(month.label)?.field
+            ?: descriptor.monthOptionForShort(month.shortLabel)?.field
+            ?: month.field
+        if (monthField.isEmpty()) throw PortalError.Parse("attendance", "month")
+
+        // Step one: "Get Details" with exactly one month checked.
+        val values = state.submissionValues()
+        values[descriptor.sessionField] = sessionName
+        values[descriptor.courseField] = resolvedCourse.id
+        values[descriptor.hfSessionField] = sessionName
+        values[descriptor.hfSectionField] = state.hiddenFields[descriptor.hfSectionField] ?: ""
+        for (option in descriptor.monthOptions) {
+            if (option.field != monthField) values.remove(option.field)
+        }
+        values[monthField] = "on"
+        val details = session.request(
+            PortalRequest.postForm(
+                httpUrl(page.finalURL),
+                PostBack.body(state, values, submit = descriptor.submitField to descriptor.submitValue),
+            ),
+        )
+
+        // Step two: the same form with the portal's "Daily Attendance" button,
+        // which only exists once "Get Details" has rendered the results.
+        val detailsDescriptor = AttendanceParser.formDescriptor(details.text) ?: descriptor
+        val dailyButton = detailsDescriptor.dailyButtonField
+        if (dailyButton.isNullOrEmpty()) throw PortalError.Parse("daily attendance", "button")
+        val detailsState = runCatching { PageState.extract(details.text, details.finalURL) }.getOrNull() ?: state
+        val dailyValues = detailsState.submissionValues()
+        dailyValues[descriptor.sessionField] = sessionName
+        dailyValues[descriptor.courseField] = resolvedCourse.id
+        dailyValues[descriptor.hfSessionField] = sessionName
+        dailyValues[descriptor.hfSectionField] = detailsState.hiddenFields[descriptor.hfSectionField] ?: ""
+        for (option in descriptor.monthOptions) {
+            if (option.field != monthField) dailyValues.remove(option.field)
+        }
+        dailyValues[monthField] = "on"
+        val daily = session.request(
+            PortalRequest.postForm(
+                httpUrl(details.finalURL),
+                PostBack.body(detailsState, dailyValues, submit = dailyButton to detailsDescriptor.dailyButtonValue),
+            ),
+        )
+
+        // The portal answers with the daily page; follow it once if it only redirected.
+        if (!daily.text.contains("cphMain_grdList") &&
+            daily.finalURL.lowercase().contains("dailyattendance")
+        ) {
+            val followed = session.request(PortalRequest.get(httpUrl(daily.finalURL)))
+            return AttendanceParser.parseDailyPage(followed.text, resolvedCourse, sessionName, month.label)
+        }
+        return AttendanceParser.parseDailyPage(daily.text, resolvedCourse, sessionName, month.label)
+    }
+
+    // MARK: - Generic native pages
+
+    /** Fetches a portal image, such as a form's captcha, with the session. */
+    suspend fun portalImage(urlString: String): ByteArray {
+        val target = urlString.toHttpUrlOrNull() ?: throw PortalError.Parse("captcha", "url")
+        return fetchImage(target, PortalSession.PORTAL_BASE_URL).data
+    }
+
+    /** Fetches any portal service and returns it as a native page. */
+    suspend fun portalPage(route: String): PortalPage {
+        val requested = url(route)
+        val response = session.request(PortalRequest.get(requested))
+        if (response.finalURL.lowercase().contains("errorpage")) {
+            throw PortalError.PortalUnavailable(
+                "The portal returned an error page for this service. It may be unavailable right now.",
+            )
+        }
+        // Some services are not enabled for every student and the portal sends
+        // them back to its home page.
+        if (!sameService(requested.toString(), response.finalURL)) {
+            throw PortalError.Unsupported(
+                "The portal moved this service to another page, so it is not available for your account right now",
+            )
+        }
+        return PortalPageParser.parse(response.text, route, response.finalURL)
+    }
+
+    /** Submits a native page's form exactly as a browser would. */
+    suspend fun submitPortalPage(
+        page: PortalPage,
+        values: Map<String, String>,
+        action: PortalAction?,
+    ): PortalPage {
+        val target = page.formAction?.toHttpUrlOrNull()
+            ?: page.pageURL?.toHttpUrlOrNull()
+            ?: url(page.route)
+        val state = PageState(hiddenFields = page.hiddenFields.toMutableMap(), pageURL = page.pageURL)
+        val fields = PostBack.body(state, values, submit = action?.let { it.name to it.value })
+        val response = session.request(PortalRequest.postForm(target, fields))
+        if (response.finalURL.lowercase().contains("errorpage")) {
+            throw PortalError.PortalUnavailable(
+                "The portal returned an error page instead of a result. Nothing was confirmed.",
+            )
+        }
+        return PortalPageParser.parse(response.text, page.route, response.finalURL)
+    }
+
+    companion object {
+        /** The portal serves the same page with and without `.aspx`. */
+        fun sameService(requested: String, final: String): Boolean {
+            fun normalise(value: String): String {
+                var path = value.toHttpUrlOrNull()?.encodedPath?.lowercase() ?: value.lowercase()
+                if (path.endsWith(".aspx")) path = path.dropLast(5)
+                while (path.endsWith("/")) path = path.dropLast(1)
+                return path
+            }
+            return normalise(requested) == normalise(final)
+        }
     }
 
     // MARK: - Captcha modules
