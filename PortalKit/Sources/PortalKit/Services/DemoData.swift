@@ -5,18 +5,18 @@ import Foundation
 /// receipt, course registration, or portal response is reproduced here.
 public enum DemoData {
     public static let student = StudentProfile(
-        name: "Sample Student",
-        parentage: "Sample Parent",
-        registrationNumber: "SAMPLE-REG-0002",
-        rollNumber: "SAMPLE-ROLL-02",
-        programme: "B.Tech. (CSE)",
-        batch: "2024",
+        name: "Preview Student",
+        parentage: "Preview Parent",
+        registrationNumber: "PREVIEW-0001",
+        rollNumber: "PREVIEW-ROLL-01",
+        programme: "B.Tech Computer Science",
+        batch: "2023",
         semester: "5",
-        email: "aarav.sharma@example.edu",
+        email: "preview@example.invalid",
         phone: "+91 90000 00000",
-        dateOfBirth: "12 Aug 2005",
-        address: "SAMPLE ADDRESS",
-        abcID: "1234 5678 9012"
+        dateOfBirth: "01 Jan 2005",
+        address: "Preview Address",
+        abcID: "PREVIEW-ABC-0001"
     )
 
     public static let courses: [Course] = [
@@ -90,8 +90,8 @@ public enum DemoData {
     public static let results: ResultsSnapshot = {
         let semester1 = SemesterResult(
             number: 1,
-            programme: "B.Tech. (CSE)",
-            batch: "2024",
+            programme: "B.Tech Computer Science",
+            batch: "2023",
             session: "AUTUMN-2024",
             notification: "136 of 2025",
             declarationDate: "20-03-2025",
@@ -107,8 +107,8 @@ public enum DemoData {
         )
         let semester2 = SemesterResult(
             number: 2,
-            programme: "B.Tech. (CSE)",
-            batch: "2024",
+            programme: "B.Tech Computer Science",
+            batch: "2023",
             session: "SPRING-2025",
             notification: "214 of 2025",
             declarationDate: "08-07-2025",
@@ -124,8 +124,8 @@ public enum DemoData {
         )
         let semester3 = SemesterResult(
             number: 3,
-            programme: "B.Tech. (CSE)",
-            batch: "2024",
+            programme: "B.Tech Computer Science",
+            batch: "2023",
             session: "AUTUMN-2025",
             notification: "57 of 2026",
             declarationDate: "19-02-2026",
@@ -141,8 +141,8 @@ public enum DemoData {
         )
         let semester4 = SemesterResult(
             number: 4,
-            programme: "B.Tech. (CSE)",
-            batch: "2024",
+            programme: "B.Tech Computer Science",
+            batch: "2023",
             session: "SPRING-2026",
             notification: "128 of 2026",
             declarationDate: "07-07-2026",

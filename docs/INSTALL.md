@@ -1,53 +1,58 @@
-# Install Portico on iPhone or iPad
+# Install Portico
 
-Portico is distributed as an **unsigned** IPA. iOS will not install an unsigned app;
-Sideloadly, AltStore, SideStore, or Xcode must sign it with your own Apple ID first.
-The IPA is not an App Store build and is not signed with a distribution certificate.
+Portico 1.1.0 is available for iPhone, iPad, and Android. Download both builds from
+[GitHub Releases](https://github.com/0xSalik/portico/releases/latest).
 
-- **Artifact:** `Portico-1.0.0.ipa`
-- **Download:** [GitHub Releases](https://github.com/0xSalik/portico/releases/latest)
-- **Bundle identifier:** `com.salikkhan.portico`
-- **Minimum iOS version:** iOS 17.0
-- **Devices:** iPhone and iPad (arm64)
+| Platform | File | Build |
+| --- | --- | --- |
+| iPhone or iPad | `Portico-1.1.0.ipa` | Unsigned Release build |
+| Android | `Portico-1.1.0-android.apk` | Signed Release build |
 
-Do not send your Apple ID password, portal password, portal cookies, or captcha text to
-anyone. Signing happens locally in the installation tool.
+Each release includes a `.sha256` file. Check the download before installing.
 
-## Before you start
+On macOS or Linux:
 
-1. Use a Mac or Windows PC with a USB cable.
-2. Install [Sideloadly](https://sideloadly.io/) (simplest) or
-   [AltStore](https://altstore.io/). A free Apple ID works.
-3. On the iPhone/iPad, enable **Settings → Privacy & Security → Developer Mode**, then
-   restart the device when prompted. This option appears after the device has been used
-   with development tools; if it is missing, connect it to the tool once and check again.
-4. Make sure the device is unlocked and “Trust This Computer” is accepted.
+```sh
+shasum -a 256 -c Portico-1.1.0-android.apk.sha256
+```
 
-## Recommended: Sideloadly
+On Linux, use `sha256sum -c` if `shasum` is unavailable.
 
-1. Download `Portico-1.0.0.ipa` from the GitHub release.
-2. Open Sideloadly and connect the iPhone/iPad by USB.
+Never send your Apple ID password, portal password, cookies, or captcha text to anyone.
+Signing happens locally on your computer.
+
+## iPhone and iPad
+
+### Before you start
+
+1. Use a Mac or Windows computer and a USB cable.
+2. Install [Sideloadly](https://sideloadly.io/) or [AltStore](https://altstore.io/). A free
+   Apple ID works.
+3. On the iPhone or iPad, open **Settings > Privacy & Security > Developer Mode**, turn it
+   on, and restart when asked. If the option is missing, connect the device to a computer
+   with development tools once, then check again.
+4. Unlock the device and accept **Trust This Computer** when prompted.
+
+### Install with Sideloadly
+
+1. Download `Portico-1.1.0.ipa` from the latest GitHub release.
+2. Open Sideloadly and connect the iPhone or iPad by USB.
 3. Drag the IPA into Sideloadly. Confirm the device and the bundle identifier
    `com.salikkhan.portico`.
-4. Enter your Apple ID when prompted. Complete two-factor authentication on the device if
+4. Enter your Apple ID when prompted. Finish two factor authentication on the device if
    Sideloadly asks for it.
 5. Start the install and wait for Sideloadly to report success.
-6. On the device, open **Settings → General → VPN & Device Management**, select your
-   developer certificate, and tap **Trust**.
+6. On the device, open **Settings > General > VPN & Device Management**, select your
+   certificate, and tap **Trust**.
 7. Open Portico from the Home Screen.
 
-A free Apple ID signs apps for **7 days**. After that the app stops opening until you
-re-sideload it or refresh it with AltStore/SideStore. A paid Apple Developer account
-extends the signing period.
+### Install with AltStore or SideStore
 
-## Alternative: AltStore or SideStore
+Install AltStore or SideStore with your Apple ID, add the Portico IPA, and install it from
+the tool. AltStore can refresh the app over the same network as AltServer. SideStore
+refreshes on the device with a pairing file.
 
-The flow is the same: install AltStore/SideStore, sign in with your Apple ID, add the
-Portico IPA as a source/app, and install it. AltStore can refresh the app before the
-7-day expiry when the device is on the same network as AltServer. SideStore refreshes
-on-device with a pairing file.
-
-## Alternative: build and run from Xcode
+### Install from Xcode
 
 If you prefer to build from source:
 
@@ -58,60 +63,81 @@ make generate
 open Portico.xcodeproj
 ```
 
-Select the **Portico** target → **Signing & Capabilities** → choose your Personal Team,
+Select the **Portico** target, open **Signing & Capabilities**, choose your Personal Team,
 then select your connected device and press Run. Xcode creates a development provisioning
-profile automatically. This is a Debug build, so the offline demo mode is available.
+profile for you.
 
-## Troubleshooting
+### After seven days
 
-### “Unable to install” or a bundle-ID conflict
+A free Apple ID signature lasts seven days. The app stops opening after that. Re-sideload
+the IPA or refresh it with AltStore or SideStore. A paid Apple Developer account extends
+the signing period. Portal sign-in may be needed again after a reinstall.
 
-`com.salikkhan.portico` must be unique for your Apple ID. If another app already uses it,
-change `PRODUCT_BUNDLE_IDENTIFIER` in `project.yml` (or use the bundle-ID override in
-Sideloadly), then rebuild or re-sideload. Regenerate the project with `make generate` after
-editing `project.yml`.
+### iPhone troubleshooting
 
-### “Untrusted Developer”
+**Untrusted developer.** Open **Settings > General > VPN & Device Management**, choose your
+certificate, and tap **Trust**.
 
-Open **Settings → General → VPN & Device Management**, choose your Apple ID/developer
-certificate, and tap **Trust**. Then launch the app again.
+**Bundle identifier conflict.** `com.salikkhan.portico` must be unique for your Apple ID.
+Change `PRODUCT_BUNDLE_IDENTIFIER` in `project.yml`, run `make generate`, then rebuild or
+re-sideload. Sideloadly can also change the bundle identifier during install.
 
-### Developer Mode is missing
+**Native sign-in fails.** The portal includes an invisible Google reCAPTCHA v3 check. If the
+native request is rejected, tap **Use the portal sign-in page** and sign in on the official
+portal page. The image captcha must still be entered by a human.
 
-Update the device to a current iOS 17+ release, connect it to Xcode or Sideloadly once,
-and check **Settings → Privacy & Security → Developer Mode**. A restart is required after
-enabling it.
+## Android
 
-### The app expired after a week
+### Before you start
 
-A free Apple ID provisioning profile lasts 7 days. Re-sideload the IPA, or use
-AltStore/SideStore to refresh it before expiry. Your portal login may need to be repeated
-after reinstalling.
+1. Use an Android device running Android 8.0 or later.
+2. Allow installs from your browser or file manager when Android asks.
+3. Download `Portico-1.1.0-android.apk` from the latest GitHub release.
+4. Verify it with the matching `.sha256` file.
 
-### Native sign-in fails
+### Install
 
-The portal embeds an invisible Google reCAPTCHA v3 check. Portico cannot generate a valid
-browser token for its native request, so the native flow can be rejected even when the
-image code is correct. Tap **Use the portal sign-in page** and sign in on the official
-portal page. That page is the guaranteed path. Never send a captcha image or code to
-someone else to solve.
+1. Open the downloaded APK on the device.
+2. Allow installation from this source if Android asks.
+3. Tap **Install**. If Play Protect shows a warning, check that the file came from this
+   repository, then choose the option to install anyway.
+4. Open Portico from the app drawer.
 
-The captcha keyboard inside Portico is a custom ASCII keypad. It avoids device keyboard
-language switches, autocorrection, repeated input, backspace problems, and simulator
-hardware shortcuts. A human must still read and enter the code.
+Portico is not a Play Store build, so it does not update through the Play Store. Check the
+GitHub release page for newer versions.
 
-### The portal is unavailable or a page will not load
+The certificate SHA-256 for the signed APK is:
 
-The official portal occasionally returns “Server Busy” or a redirect. Verify the same page
-in Safari or on a computer. Portico is a read-only client and never substitutes a cached
-value for a live result without saying so.
+```text
+9cf092e6689d260126170f6b57d60f8f06add36101b5eef69f9f75cff0f7cf9e
+```
 
-## Data and privacy
+### Updating from the old beta
 
-- Portal cookies are kept in the iOS Keychain.
-- “Remember me” stores credentials in the Keychain only when you explicitly enable it.
-- Cached snapshots are read-only profile/attendance/results/fees/registration data.
-- Signing out clears the Keychain session, cached snapshots, and the fallback browser’s
-  persistent cookie store.
-- Passwords, cookies, captcha images, and raw authenticated HTML are never logged or
-  written to the repository.
+The old `beta-0.0.2-android` APK used the same signing key. If Android refuses an in place
+update, uninstall the old Portico build first. This removes its local app data.
+
+### Android sign in
+
+Portal sign in uses the native form when the portal accepts it. If the portal asks for a
+browser verification, use the official sign in page inside Portico. Captchas are always
+typed by a human. Portico does not read, save, replay, or solve them.
+
+### Build from source
+
+See [android/README.md](../android/README.md) for SDK setup, build commands, and tests.
+
+## Privacy on both platforms
+
+- Portal cookies are stored in the device keystore.
+- Saved credentials are stored only if you enable "remember me", and only in the keystore.
+- Cached data is limited to read-only portal snapshots.
+- Passwords, cookies, captcha images, captcha text, and raw HTML are never written to logs
+  or the repository.
+- Signing out clears the session, cached snapshots, saved credentials, and the fallback
+  browser's portal data.
+
+## Need help
+
+Read [README.md](../README.md) for an overview and screenshots. See
+[docs/STATUS.md](STATUS.md) for tested flows and current limits.

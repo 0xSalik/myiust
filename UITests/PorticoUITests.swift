@@ -12,6 +12,7 @@ final class PorticoUITests: XCTestCase {
         app.launch()
 
         XCTAssertTrue(app.tabBars.buttons["Results"].waitForExistence(timeout: 8))
+        attachScreenshot(app, name: "home")
         app.tabBars.buttons["Results"].tap()
 
         let getResults = app.buttons["Get results"]
@@ -71,6 +72,7 @@ final class PorticoUITests: XCTestCase {
 
         XCTAssertTrue(app.tabBars.buttons["Services"].waitForExistence(timeout: 8))
         app.tabBars.buttons["Services"].tap()
+        attachScreenshot(app, name: "services-list")
 
         let search = app.searchFields["Search services"]
         XCTAssertTrue(search.waitForExistence(timeout: 5))
