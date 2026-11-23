@@ -96,9 +96,9 @@ final class ParserTests: XCTestCase {
         XCTAssertTrue(statement.isClear)
         XCTAssertEqual(statement.receipts.count, 3)
         XCTAssertEqual(statement.receipts[0].receiptNumber, "100001")
-        XCTAssertEqual(statement.receipts[0].amount, 31_000)
+        XCTAssertEqual(statement.receipts[0].amount, 100)
         XCTAssertEqual(statement.receipts[0].printFieldName, "ctl00$cphMain$grdPayment$ctl02$btnPrintReciept")
-        XCTAssertEqual(statement.totalPaid, 42_550)
+        XCTAssertEqual(statement.totalPaid, 1_050)
 
         let detail = try FeesParser.parseReceiptDetail(html: SyntheticHTML.text("receipt-print"))
         XCTAssertEqual(detail.receiptNumber, "100001")

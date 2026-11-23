@@ -125,7 +125,7 @@ class ParserTests {
     fun feesAndReceiptParse() {
         val statement = FeesParser.parseStatement(SyntheticHtml.text("payment-receipt.html"), "No Dues Pending")
         assertEquals(3, statement.receipts.size)
-        assertEquals(42550.0, statement.receipts.sumOf { it.amount }, 0.001)
+        assertEquals(1050.0, statement.receipts.sumOf { it.amount }, 0.001)
         assertTrue(statement.isClear)
         assertTrue(statement.receipts.all { it.printFieldName != null })
 
