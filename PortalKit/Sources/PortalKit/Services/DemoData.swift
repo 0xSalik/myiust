@@ -274,10 +274,41 @@ public enum DemoData {
     /// dedicated screen. It shows the shape the app renders: notices, values,
     /// a grid, editable controls and one action.
     public static func servicePage(route: String) -> PortalPage {
-        PortalPage(
+        // A form that asks for a portal code, so the human captcha flow is
+        // exercised in demo mode too.
+        if route.lowercased().contains("grievance") {
+            return PortalPage(
+                route: route,
+                heading: "Compose Grievance",
+                content: ["Describe the issue clearly. The portal asks for a code before it accepts a grievance."],
+                fields: [PortalField(id: "demo-reg", label: "Registration No", value: student.registrationNumber)],
+                controls: [
+                    PortalControl(id: "demo-grievance", name: "ctl00$cphMain$txtGrievance", label: "Grievance", kind: .textarea, value: ""),
+                    PortalControl(id: "demo-capcha", name: "ctl00$cphMain$txtcaptcha", label: "Enter the code shown in the image", kind: .captcha, value: "", isRequired: true, maxLength: 5)
+                ],
+                actions: [PortalAction(id: "demo-submit", name: "ctl00$cphMain$btnSubmit", value: "Submit", label: "Submit", isPrimary: true)],
+                captchaImageURL: "https://studentservice.iust.ac.in/Services/capcha.aspx",
+                hiddenFields: ["__VIEWSTATE": "demo"]
+            )
+        }
+        // A page that is only instructions and documents.
+        if route.lowercased().contains("aid") {
+            return PortalPage(
+                route: route,
+                heading: "Student Aid Fund Application",
+                content: [
+                    "Read the Student Aid Fund guidelines before filling the application form.",
+                    "Submit the printed application form and supporting documents to your Department."
+                ],
+                actions: [PortalAction(id: "demo-proceed", name: "ctl00$cphMain$btnProced", value: "Proceed", label: "Proceed", isPrimary: true)],
+                links: [PortalLink(title: "Student Aid Fund Guidelines", url: "https://studentservice.iust.ac.in/Services/Downloads/SAFGuidlines.pdf", isDocument: true)]
+            )
+        }
+        return PortalPage(
             route: route,
             heading: "Transport Application",
             notices: ["Demo mode. This form is fictional and is never sent to the portal."],
+            content: ["Choose the route you want to travel on. The portal confirms the allotment separately."],
             fields: [
                 PortalField(id: "demo-name", label: "Name", value: student.name),
                 PortalField(id: "demo-registration", label: "Registration No", value: student.registrationNumber),
@@ -331,6 +362,7 @@ public enum DemoData {
                     isPrimary: true
                 )
             ],
+            links: [PortalLink(title: "Transport rules", url: "https://studentservice.iust.ac.in/Services/Downloads/TransportRules.pdf", isDocument: true)],
             hiddenFields: ["__VIEWSTATE": "demo", "__EVENTVALIDATION": "demo"]
         )
     }

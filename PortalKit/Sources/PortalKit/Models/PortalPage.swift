@@ -43,10 +43,12 @@ public enum PortalControlKind: String, Codable, Sendable, Hashable {
     case radio
     case textarea
     case file
+    /// A human-solved portal image code.
+    case captcha
 
     public var isTextual: Bool {
         switch self {
-        case .text, .number, .date, .time, .email, .phone, .password, .textarea:
+        case .text, .number, .date, .time, .email, .phone, .password, .textarea, .captcha:
             return true
         case .select, .checkbox, .radio, .file:
             return false
@@ -83,6 +85,8 @@ public struct PortalControl: Sendable, Equatable, Hashable, Identifiable {
     public var maxLength: Int?
     public var placeholder: String?
     public var helpText: String?
+    /// The checkbox that unlocks this field, when the portal wires one.
+    public var enabledByCheckbox: String?
 
     public init(
         id: String,
@@ -96,7 +100,8 @@ public struct PortalControl: Sendable, Equatable, Hashable, Identifiable {
         isReadOnly: Bool = false,
         maxLength: Int? = nil,
         placeholder: String? = nil,
-        helpText: String? = nil
+        helpText: String? = nil,
+        enabledByCheckbox: String? = nil
     ) {
         self.id = id
         self.name = name
@@ -110,6 +115,7 @@ public struct PortalControl: Sendable, Equatable, Hashable, Identifiable {
         self.maxLength = maxLength
         self.placeholder = placeholder
         self.helpText = helpText
+        self.enabledByCheckbox = enabledByCheckbox
     }
 
     /// Radio buttons share one field name. The app sends only the chosen value.
@@ -133,6 +139,21 @@ public struct PortalAction: Sendable, Equatable, Hashable, Identifiable {
     }
 }
 
+/// A link the portal page itself offers.
+public struct PortalLink: Sendable, Equatable, Hashable, Identifiable {
+    public var id: String { url }
+    public var title: String
+    public var url: String
+    /// A document the portal serves for download, such as a PDF form.
+    public var isDocument: Bool
+
+    public init(title: String, url: String, isDocument: Bool = false) {
+        self.title = title
+        self.url = url
+        self.isDocument = isDocument
+    }
+}
+
 /// A portal page rendered natively.
 ///
 /// The model keeps the WebForms control names and hidden state so a read-only
@@ -142,10 +163,16 @@ public struct PortalPage: Sendable, Equatable {
     public var route: String
     public var heading: String?
     public var notices: [String]
+    /// The page's own prose: instructions, guidance, and list items.
+    public var content: [String]
     public var fields: [PortalField]
     public var tables: [PortalTable]
     public var controls: [PortalControl]
     public var actions: [PortalAction]
+    /// Links the page offers inside its content area.
+    public var links: [PortalLink]
+    /// The portal's captcha image, when the page asks for a code.
+    public var captchaImageURL: String?
     public var hiddenFields: [String: String]
     public var formAction: String?
     public var pageURL: URL?
@@ -154,10 +181,13 @@ public struct PortalPage: Sendable, Equatable {
         route: String,
         heading: String? = nil,
         notices: [String] = [],
+        content: [String] = [],
         fields: [PortalField] = [],
         tables: [PortalTable] = [],
         controls: [PortalControl] = [],
         actions: [PortalAction] = [],
+        links: [PortalLink] = [],
+        captchaImageURL: String? = nil,
         hiddenFields: [String: String] = [:],
         formAction: String? = nil,
         pageURL: URL? = nil
@@ -165,13 +195,21 @@ public struct PortalPage: Sendable, Equatable {
         self.route = route
         self.heading = heading
         self.notices = notices
+        self.content = content
         self.fields = fields
         self.tables = tables
         self.controls = controls
         self.actions = actions
+        self.links = links
+        self.captchaImageURL = captchaImageURL
         self.hiddenFields = hiddenFields
         self.formAction = formAction
         self.pageURL = pageURL
+    }
+
+    /// True when the page has nothing to show but its own links.
+    public var isLinkMenu: Bool {
+        fields.isEmpty && tables.isEmpty && controls.isEmpty && content.isEmpty && !links.isEmpty
     }
 
     public var hasFileUpload: Bool {
@@ -182,10 +220,21 @@ public struct PortalPage: Sendable, Equatable {
         controls.contains { $0.kind != .file }
     }
 
+    /// A page that asks for a portal image code needs the human captcha flow.
+    public var hasCaptcha: Bool {
+        controls.contains { $0.kind == .captcha }
+    }
+
     /// The value a browser would submit for the untouched form.
     public var submissionValues: [String: String] {
         var values = hiddenFields
-        for control in controls where !control.isDisabled {
+        for control in controls {
+            // A field the portal unlocks from a checkbox is sent once ticked.
+            if control.isDisabled {
+                guard let checkbox = control.enabledByCheckbox,
+                      let ticked = controls.first(where: { $0.name == checkbox })?.value,
+                      !ticked.isEmpty else { continue }
+            }
             switch control.kind {
             case .checkbox:
                 if control.value == "on" || control.value == "true" {

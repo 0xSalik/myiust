@@ -30,6 +30,8 @@ public protocol PortalClient: Sendable {
         month: AttendanceMonthOption
     ) async throws -> AttendanceDaily
 
+    /// Fetches a portal image (a captcha) with the native session.
+    func portalImage(url: String) async throws -> Data
     /// Fetches any portal service as a native page.
     func portalPage(route: String) async throws -> PortalPage
     /// Submits a native page's form and returns the portal's response.

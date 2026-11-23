@@ -250,9 +250,17 @@ public final class LivePortalClient: PortalClient, Sendable {
                 values: values,
                 submit: (descriptor.submitField, descriptor.submitValue)
             )
-            let page = try await session.request(
-                PortalRequest.postForm(currentURL, fields: fields)
-            )
+            let page: PortalResponse
+            do {
+                page = try await session.request(
+                    PortalRequest.postForm(currentURL, fields: fields)
+                )
+            } catch let error as PortalError {
+                // The portal limits how quickly pages can be read. Keep the
+                // courses already read rather than losing the whole screen.
+                if case .rateLimited = error, !snapshots.isEmpty { break }
+                throw error
+            }
             if let snapshot = try AttendanceParser.parseCoursePage(
                 html: page.text,
                 course: course,
@@ -444,15 +452,44 @@ public final class LivePortalClient: PortalClient, Sendable {
 
     // MARK: - Generic native pages
 
+    /// Fetches a portal image, such as a form's captcha, with the session.
+    public func portalImage(url: String) async throws -> Data {
+        guard let target = URL(string: url) else {
+            throw PortalError.parse(page: "captcha", reason: "url")
+        }
+        let image = try await fetchImage(target, referer: PortalSession.portalBaseURL)
+        return image.data
+    }
+
     /// Fetches any portal service and returns it as a native page.
     public func portalPage(route: String) async throws -> PortalPage {
-        let response = try await session.request(PortalRequest.get(url(route)))
+        let requested = url(route)
+        let response = try await session.request(PortalRequest.get(requested))
         if response.finalURL.path.lowercased().contains("errorpage") {
             throw PortalError.portalUnavailable(
                 "The portal returned an error page for this service. It may be unavailable right now."
             )
         }
+        // Some services are not enabled for every student and the portal sends
+        // them back to its home page. Showing that page under the service's own
+        // name would be misleading.
+        if !Self.sameService(requested, response.finalURL) {
+            throw PortalError.unsupported(
+                "The portal moved this service to another page, so it is not available for your account right now"
+            )
+        }
         return PortalPageParser.parse(html: response.text, route: route, pageURL: response.finalURL)
+    }
+
+    /// The portal serves the same page with and without `.aspx`.
+    static func sameService(_ requested: URL, _ final: URL) -> Bool {
+        func normalise(_ url: URL) -> String {
+            var path = url.path.lowercased()
+            if path.hasSuffix(".aspx") { path.removeLast(5) }
+            while path.hasSuffix("/") { path.removeLast() }
+            return path
+        }
+        return normalise(requested) == normalise(final)
     }
 
     /// Submits a native page's form exactly as a browser would, and returns

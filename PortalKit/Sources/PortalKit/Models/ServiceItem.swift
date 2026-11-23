@@ -116,7 +116,7 @@ public enum ServiceCatalog {
 
         // MARK: Feedback
         ServiceItem(title: "Student Feedback", route: "/Services/StudentFeedbackForm", group: "Feedback", kind: .webForm, behavior: .nativeForm, systemImage: "bubble.left.and.bubble.right"),
-        ServiceItem(title: "Feedback Questionnaire", route: "/Services/Downloads/FeedbackStudent_2025.pdf", group: "Feedback", kind: .external, systemImage: "doc.richtext"),
+        ServiceItem(title: "Feedback Questionnaire", route: "https://studentservice.iust.ac.in/Services/Downloads/FeedbackStudent_2025.pdf", group: "Feedback", kind: .external, systemImage: "doc.richtext", subtitle: "PDF from the portal"),
 
         // MARK: Grievances
         ServiceItem(title: "Compose Grievance", route: "/Services/GrievanceCompose", group: "Grievances", kind: .webForm, behavior: .nativeForm, systemImage: "square.and.pencil"),
@@ -124,7 +124,7 @@ public enum ServiceCatalog {
 
         // MARK: Student
         ServiceItem(title: "NSS Membership", route: "/Services/nss-membership-apply", group: "Student", kind: .webForm, behavior: .nativeForm, systemImage: "person.3"),
-        ServiceItem(title: "Research", route: "/Services/RS_ResearchDefault", group: "Student", kind: .webForm, behavior: .nativePage, systemImage: "atom"),
+        ServiceItem(title: "Research", route: "/Services/RS_ResearchDefault.aspx", group: "Student", kind: .webForm, behavior: .nativePage, systemImage: "atom", note: "Only enabled for research scholars."),
         ServiceItem(title: "Student Aid Fund", route: "/Services/AID_StudentAidFundInstruction", group: "Student", kind: .webForm, behavior: .nativePage, systemImage: "heart.text.square"),
         ServiceItem(title: "Academic Bank of Credits", route: "/Services/Abc", group: "Student", kind: .webForm, behavior: .nativePage, systemImage: "building.columns"),
         ServiceItem(title: "Particular Correction", route: "/Services/NameChange", group: "Student", kind: .webForm, behavior: .nativeForm, systemImage: "pencil.and.list.clipboard"),

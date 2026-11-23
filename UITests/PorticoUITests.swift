@@ -232,6 +232,50 @@ final class PorticoUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Use the portal sign-in page"].waitForExistence(timeout: 8))
     }
 
+    func testNativePageShowsInstructionsAndDocuments() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-demo"]
+        app.launch()
+
+        XCTAssertTrue(app.tabBars.buttons["Services"].waitForExistence(timeout: 8))
+        app.tabBars.buttons["Services"].tap()
+        let search = app.searchFields["Search services"]
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.tap()
+        search.typeText("Student Aid Fund")
+        XCTAssertTrue(app.staticTexts["Student Aid Fund"].waitForExistence(timeout: 5))
+        app.staticTexts["Student Aid Fund"].firstMatch.tap()
+
+        XCTAssertTrue(app.navigationBars["Student Aid Fund"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Information"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts.containing(
+            NSPredicate(format: "label CONTAINS[c] %@", "guidelines before filling")
+        ).firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Student Aid Fund Guidelines"].exists)
+        attachScreenshot(app, name: "native-instructions")
+    }
+
+    func testNativeFormWithCaptchaShowsThePortalImage() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-demo"]
+        app.launch()
+
+        XCTAssertTrue(app.tabBars.buttons["Services"].waitForExistence(timeout: 8))
+        app.tabBars.buttons["Services"].tap()
+        let search = app.searchFields["Search services"]
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.tap()
+        search.typeText("Compose Grievance")
+        XCTAssertTrue(app.staticTexts["Compose Grievance"].waitForExistence(timeout: 5))
+        app.staticTexts["Compose Grievance"].firstMatch.tap()
+
+        XCTAssertTrue(app.navigationBars["Compose Grievance"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Portal code"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.images["Portal code image"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.staticTexts["Enter the code shown in the image"].exists)
+        attachScreenshot(app, name: "native-captcha")
+    }
+
     private func attachScreenshot(_ app: XCUIApplication, name: String) {
         let attachment = XCTAttachment(screenshot: app.screenshot())
         attachment.name = name

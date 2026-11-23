@@ -1,6 +1,6 @@
 # Portico Status
 
-Last updated: **2026-11-14**
+Last updated: **2026-11-23**
 Target: IUST student portal, `https://studentservice.iust.ac.in/`
 Deployment targets: iOS 17.0; Android minSdk 26, targetSdk 37
 Toolchains used for validation: Xcode 27.2 / Swift 6; Android Gradle Plugin 9.3.3,
@@ -59,13 +59,26 @@ latest commits.
   column per date, and `Total`).
 - The new attendance and service screens were inspected on the iPhone 17 Pro simulator
   through the UI test attachments.
+- Every one of the 35 portal service pages was read live and run through the app's own
+  parser. That found and fixed: hidden WebForms state shown as editable fields, validator
+  markers and the opaque `#payload` span shown as values, layout panels shown as values,
+  captions shown as values, the month-filter table shown as a data grid, the receipts grid
+  dropped because its rows carry Print buttons, unlabelled grid controls, prose and
+  document links dropped, and the grievance form's captcha image never shown.
+- The app's own client was run live end to end: dashboard, profile, registration
+  (10 courses, 21 credits), fees (16 receipts) and a printed receipt, attendance
+  (10 courses), and the daily grid for eight courses across four different months.
+- **The portal rate-limits.** Reading ~50 pages in a minute produced
+  `302 → /Blocked.aspx?until=…` for every route, browser included. The app now paces
+  requests (≥1.2 s apart, ≤24/minute), recognises the block, waits it out, and keeps
+  partial results instead of failing the screen.
 
 ### Automated tests
 
 | Suite | Result |
 |---|---|---|
-| PortalKit `swift test` | 27 tests, 0 failures |
-| Portico UI tests | 8 tests, 0 failures: demo results captcha, attendance + profile, services/Awards, Cancel Bus warning, Cancel Hostel warning, native service form + submission confirmation, day-by-day attendance, live portal web fallback |
+| PortalKit `swift test` | 45 tests, 0 failures |
+| Portico UI tests | 10 tests, 0 failures: demo results captcha, attendance + profile, services/Awards, Cancel Bus warning, Cancel Hostel warning, native service form + submission confirmation, day-by-day attendance, native instructions + documents, native form captcha image, live portal web fallback |
 | Debug builds | iPhone 17 Pro / iOS 26.5 and iPad Pro 11-inch (M5) / iOS 26.5 succeed |
 | Release build | `generic/platform=iOS` Release build succeeds with code signing disabled; packaged as `dist/Portico-1.0.0.ipa` |
 | Demo exclusion | Release binary contains no demo entry-point text, demo student data, `DemoData`, or `MockPortalClient` symbols |
@@ -156,12 +169,18 @@ session. No write action was submitted. Verified:
    distributed as a store build. The signing key is kept outside the repository.
 10. **Android UI tests do not represent live portal state.** They intentionally use fictional
     `androidTest` data; signed-in live modules have not been exercised on Android.
-11. **The new native service screens need one live human pass.** The generic page engine
+11. **The portal blocks fast readers.** A burst of reads blocks the whole portal for a
+    few minutes. The app is paced and block-aware, but a live sweep should still be done
+    slowly, by hand, rather than by scripting many pages at once.
+12. **Research is not enabled for every student.** The portal sends
+    `/Services/RS_ResearchDefault` back to its home page; the app says so instead of
+    showing the home page under that name.
+13. **The new native service screens need one live human pass.** The generic page engine
     and the day-by-day attendance grid are built against real portal markup for the
     attendance pages, and the parser is exercised against those fixtures in the test suite.
     The remaining services are rendered by the same parser but have not been opened with a
     real account yet, and no form has been submitted to the live portal during validation.
-12. **The Android client does not yet have the generic native service pages or the daily
+14. **The Android client does not yet have the generic native service pages or the daily
     attendance grid.** The iOS client was completed first; the Android app still uses the
     web fallback for those services.
 

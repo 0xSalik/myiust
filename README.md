@@ -30,6 +30,9 @@ for sign-in and for the two destructive services Portico never submits.
   require a fresh portal code.
 - **Calm session handling.** Cookies are restored from the Keychain at launch. An expired
   session returns to sign-in without retrying a submission or showing a scary failure.
+- **Gentle on the portal.** Requests are paced at least 1.2 s apart and capped at 24 a
+  minute. The portal blocks clients that read too fast; Portico recognises that block,
+  waits it out, and keeps what it already read instead of hammering or failing the screen.
 - **Read-only cache.** Profile, attendance, results, fees, and registration snapshots are
   cached in SwiftData for quick relaunches. Passwords, cookies, captcha images, and raw
   HTML are never written to that cache.
@@ -53,7 +56,7 @@ Material 3 components.
 | Home | Greeting, profile summary, attendance/CGPA/dues at a glance, quick actions |
 | Attendance | Session switcher, per-course monthly attendance, the portal's day-by-day grid for one course and month, overall attendance, and a “can miss / must attend” projection |
 | Results | Captcha-gated semester results, course breakdown, published SGPA, and a clearly labelled calculated CGPA |
-| Services | Every portal service, grouped and native: read-only pages, filters, grids, and the portal's own forms, submitted only after a confirmation |
+| Services | Every portal service, grouped and native: instructions, documents, filters, grids, and the portal's own forms — including forms that ask for an image code — submitted only after a confirmation |
 | Fees | Balance, receipt list, and receipt detail via the portal print postback |
 | Registration | Registered courses for the selected session |
 | Awards / Courses for Exam | Captcha-gated generic portal tables, with the official page as fallback |

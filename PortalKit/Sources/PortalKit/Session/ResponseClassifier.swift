@@ -44,6 +44,31 @@ public enum ResponseClassifier {
 
     /// Throws for every state a parser must never see: an expired session,
     /// a login page served with 200, an AJAX redirect to login, or a 5xx.
+    /// The portal's block page carries the moment the block lifts. It prints
+    /// more fractional digits than ISO 8601 parsers accept, so trim them.
+    static func blockedUntil(in location: String) -> Date? {
+        guard let range = location.range(of: "until=", options: .caseInsensitive) else { return nil }
+        var value = String(location[range.upperBound...])
+        if let cut = value.firstIndex(where: { $0 == "&" || $0 == " " }) {
+            value = String(value[..<cut])
+        }
+        value = value.removingPercentEncoding ?? value
+
+        if let dot = value.firstIndex(of: ".") {
+            let tail = value[value.index(after: dot)...]
+            let digits = tail.prefix { $0.isNumber }
+            let zone = tail.dropFirst(digits.count)
+            let millis = digits.prefix(3)
+            value = String(value[..<dot]) + (millis.isEmpty ? "" : "." + millis) + zone
+        }
+
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let date = formatter.date(from: value) { return date }
+        formatter.formatOptions = [.withInternetDateTime]
+        return formatter.date(from: value)
+    }
+
     public static func classify(
         _ response: PortalResponse,
         isLoginRequest: Bool = false,
@@ -52,11 +77,20 @@ public enum ResponseClassifier {
         if isLoginRequest { return }
 
         if (300...399).contains(response.statusCode) {
-            let location = response.header("Location")?.lowercased() ?? ""
+            let rawLocation = response.header("Location") ?? ""
+            let location = rawLocation.lowercased()
+            if location.contains("blocked") {
+                // Parse the original: the timestamp's T and Z are case sensitive.
+                throw PortalError.rateLimited(until: blockedUntil(in: rawLocation))
+            }
             if loginPathMarkers.contains(where: location.contains) || location.contains("returnurl") {
                 throw PortalError.sessionExpired
             }
             throw PortalError.http(response.statusCode)
+        }
+
+        if response.finalURL.path.lowercased().contains("blocked") {
+            throw PortalError.rateLimited(until: blockedUntil(in: response.finalURL.absoluteString))
         }
 
         let finalPath = response.finalURL.path.lowercased()

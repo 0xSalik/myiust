@@ -15,7 +15,7 @@ struct AttendanceDailyView: View {
     @State private var showPortalPage = false
 
     private var daily: AttendanceDaily? {
-        model.dailyAttendance[course.id]
+        model.dailyAttendance[AppModel.dailyKey(course.id, month.label)]
     }
 
     var body: some View {
@@ -69,7 +69,7 @@ struct AttendanceDailyView: View {
                     Label(error, systemImage: "exclamationmark.triangle.fill")
                         .foregroundStyle(.red)
                     Button("Try again") {
-                        load()
+                        load(force: true)
                     }
                 }
             } else {
@@ -100,6 +100,20 @@ struct AttendanceDailyView: View {
                     .font(.headline)
             }
         }
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    load(force: true)
+                } label: {
+                    if model.isLoadingDaily {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        Label("Refresh", systemImage: "arrow.clockwise")
+                    }
+                }
+                .disabled(model.isLoadingDaily)
+            }
+        }
         .task { load() }
         .sheet(isPresented: $showPortalPage) {
             PortalServiceSheet(
@@ -114,13 +128,14 @@ struct AttendanceDailyView: View {
         }
     }
 
-    private func load() {
+    /// Reading a month again must not ask the portal again.
+    private func load(force: Bool = false) {
         Task {
             await model.loadDailyAttendance(
                 course: course,
                 session: session,
                 month: month,
-                force: true
+                force: force
             )
         }
     }

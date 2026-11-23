@@ -9,11 +9,13 @@ import PortalKit
 /// page and are never rendered here.
 struct ServiceDetailView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.openURL) private var openURL
 
     let item: ServiceItem
 
     @State private var pendingAction: PortalAction?
     @State private var showPortalPage = false
+    @State private var captchaFocused = false
 
     private var state: ServicePageState {
         model.serviceState(for: item.route)
@@ -48,11 +50,39 @@ struct ServiceDetailView: View {
                     }
                 }
 
+                if !page.content.isEmpty {
+                    Section("Information") {
+                        ForEach(Array(page.content.enumerated()), id: \.offset) { _, block in
+                            Text(block)
+                                .font(.callout)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                }
+
+                if !page.links.isEmpty {
+                    Section(page.isLinkMenu ? "Open" : "Links") {
+                        ForEach(page.links) { link in
+                            linkRow(link)
+                        }
+                    }
+                }
+
                 if !page.fields.isEmpty {
                     Section("Details") {
                         ForEach(page.fields) { field in
                             LabeledContent(field.label, value: field.value)
                         }
+                    }
+                }
+
+                if page.hasCaptcha, let imageURL = page.captchaImageURL {
+                    Section {
+                        PortalCaptchaImage(urlString: imageURL, route: item.route)
+                    } header: {
+                        Text("Portal code")
+                    } footer: {
+                        Text("Type the characters you see. Portico never reads or solves the image for you.")
                     }
                 }
 
@@ -212,7 +242,7 @@ struct ServiceDetailView: View {
                     Text(option.label.isEmpty ? option.value : option.label).tag(option.value)
                 }
             }
-            .disabled(control.isDisabled || state.isSubmitting)
+            .disabled(isLocked(control) || state.isSubmitting)
         case .radio:
             Picker(control.label, selection: binding(for: control)) {
                 ForEach(radioOptions(for: control)) { option in
@@ -220,7 +250,7 @@ struct ServiceDetailView: View {
                 }
             }
             .pickerStyle(.menu)
-            .disabled(control.isDisabled || state.isSubmitting)
+            .disabled(isLocked(control) || state.isSubmitting)
         case .checkbox:
             Toggle(control.label, isOn: binding(for: control, asBool: true))
                 .disabled(control.isDisabled || state.isSubmitting)
@@ -230,12 +260,18 @@ struct ServiceDetailView: View {
                     .font(.subheadline)
                 TextEditor(text: binding(for: control))
                     .frame(minHeight: 110)
-                    .disabled(control.isDisabled || state.isSubmitting)
+                    .disabled(isLocked(control) || state.isSubmitting)
             }
         case .password:
             SecureField(control.label, text: binding(for: control))
                 .textContentType(.password)
                 .disabled(control.isDisabled || state.isSubmitting)
+        case .captcha:
+            VStack(alignment: .leading, spacing: 6) {
+                Text(control.label)
+                    .font(.subheadline)
+                CaptchaCodeField(text: binding(for: control), isFocused: $captchaFocused)
+            }
         case .file:
             Label(
                 control.label + (control.isRequired ? " (required)" : ""),
@@ -247,7 +283,43 @@ struct ServiceDetailView: View {
             TextField(control.label, text: binding(for: control))
                 .keyboardType(keyboard(for: control))
                 .textContentType(contentType(for: control))
-                .disabled(control.isDisabled || control.isReadOnly || state.isSubmitting)
+                .disabled(isLocked(control) || control.isReadOnly || state.isSubmitting)
+        }
+    }
+
+    /// The portal locks some fields until their row checkbox is ticked.
+    private func isLocked(_ control: PortalControl) -> Bool {
+        guard control.isDisabled else { return false }
+        guard let checkbox = control.enabledByCheckbox else { return true }
+        return (state.values[checkbox] ?? "").isEmpty
+    }
+
+    @ViewBuilder
+    private func linkRow(_ link: PortalLink) -> some View {
+        if link.isDocument {
+            Button {
+                if let url = URL(string: link.url) { openURL(url) }
+            } label: {
+                Label(link.title, systemImage: "doc.richtext")
+            }
+        } else if let destination = ServiceCatalog.all.first(where: {
+            $0.resolvedRoute == link.url || URL(string: $0.resolvedRoute)?.path == URL(string: link.url)?.path
+        }) {
+            NavigationLink(value: ServiceDestination.service(destination)) {
+                Label(link.title, systemImage: destination.systemImage)
+            }
+        } else {
+            NavigationLink(value: ServiceDestination.service(
+                ServiceItem(
+                    title: link.title,
+                    route: link.url,
+                    group: item.group,
+                    behavior: link.title.lowercased().contains("cancel") ? .webPage : .nativePage,
+                    isDestructive: link.title.lowercased().contains("cancel")
+                )
+            )) {
+                Label(link.title, systemImage: "arrow.right.circle")
+            }
         }
     }
 
@@ -351,5 +423,58 @@ struct PortalTableGrid: View {
             item: ServiceCatalog.item(for: "/Services/TransportApplication")!
         )
         .environment(AppModel.previewModel())
+    }
+}
+
+/// The portal's own captcha image, fetched with the native session. The image
+/// is shown untouched; Portico never reads or solves it.
+struct PortalCaptchaImage: View {
+    @Environment(AppModel.self) private var model
+    let urlString: String
+    let route: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            #if DEBUG
+            if model.isDemo {
+                Label("Demo code image", systemImage: "photo")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .frame(height: 44)
+                    .accessibilityLabel("Portal code image")
+            } else if let data = model.serviceCaptchaImages[route], let image = UIImage(data: data) {
+                Image(uiImage: image)
+                    .resizable()
+                    .interpolation(.none)
+                    .scaledToFit()
+                    .frame(height: 44)
+                    .accessibilityLabel("Portal code image")
+            } else {
+                ProgressView("Loading the portal code…")
+            }
+            #else
+            if let data = model.serviceCaptchaImages[route], let image = UIImage(data: data) {
+                Image(uiImage: image)
+                    .resizable()
+                    .interpolation(.none)
+                    .scaledToFit()
+                    .frame(height: 44)
+                    .accessibilityLabel("Portal code image")
+            } else {
+                ProgressView("Loading the portal code…")
+            }
+            #endif
+            Button {
+                Task { await model.loadServiceCaptcha(ServiceItem(title: "", route: route, group: "")) }
+            } label: {
+                Label("New code", systemImage: "arrow.clockwise")
+                    .font(.caption)
+            }
+        }
+        .task {
+            if model.serviceCaptchaImages[route] == nil {
+                await model.loadServiceCaptcha(ServiceItem(title: "", route: route, group: ""))
+            }
+        }
     }
 }

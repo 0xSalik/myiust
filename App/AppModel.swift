@@ -141,10 +141,16 @@ final class AppModel {
 
     /// Generic native pages, keyed by service route.
     var servicePages: [String: ServicePageState] = [:]
+    /// Captcha images for native pages that ask for a portal code.
+    var serviceCaptchaImages: [String: Data] = [:]
     /// The portal's month filters for the attendance session.
     var attendanceMonths: [AttendanceMonthOption] = []
-    /// Day-by-day attendance, keyed by course id.
+    /// Day-by-day attendance, keyed by course and month.
     var dailyAttendance: [String: AttendanceDaily] = [:]
+
+    static func dailyKey(_ courseId: String, _ month: String) -> String {
+        "\(courseId)|\(month.uppercased())"
+    }
     var isLoadingDaily = false
     var dailyError: String?
 
@@ -619,12 +625,13 @@ final class AppModel {
             daily.session = session
             daily.month = month.label
             daily.monthNumber = month.monthNumber
-            dailyAttendance[course.id] = daily
+            dailyAttendance[Self.dailyKey(course.id, month.label)] = daily
             return
         }
         #endif
         guard !isLoadingDaily else { return }
-        if !force, dailyAttendance[course.id] != nil { return }
+        let key = Self.dailyKey(course.id, month.label)
+        if !force, dailyAttendance[key] != nil { return }
         isLoadingDaily = true
         dailyError = nil
         defer { isLoadingDaily = false }
@@ -634,7 +641,7 @@ final class AppModel {
                 session: session,
                 month: month
             )
-            dailyAttendance[course.id] = daily
+            dailyAttendance[key] = daily
         } catch {
             if consumeSessionExpiry(error) { return }
             dailyError = readable(error)
@@ -669,12 +676,29 @@ final class AppModel {
             updated.page = page
             updated.values = ServicePageState.initialValues(for: page)
             servicePages[item.route] = updated
+            serviceCaptchaImages[item.route] = nil
+            if page.hasCaptcha { await loadServiceCaptcha(item) }
         } catch {
             if consumeSessionExpiry(error) { return }
             var failed = state
             failed.isLoading = false
             failed.error = readable(error)
             servicePages[item.route] = failed
+        }
+    }
+
+    /// Loads the portal's captcha image for a native form.
+    func loadServiceCaptcha(_ item: ServiceItem) async {
+        guard let page = servicePages[item.route]?.page,
+              let urlString = page.captchaImageURL else { return }
+        do {
+            let data = try await client.portalImage(url: urlString)
+            serviceCaptchaImages[item.route] = data
+        } catch {
+            if consumeSessionExpiry(error) { return }
+            var state = serviceState(for: item.route)
+            state.error = readable(error)
+            servicePages[item.route] = state
         }
     }
 
@@ -1053,6 +1077,7 @@ final class AppModel {
         sessionName = nil
         availableSessions = []
         servicePages = [:]
+        serviceCaptchaImages = [:]
         attendanceMonths = []
         dailyAttendance = [:]
         dailyError = nil

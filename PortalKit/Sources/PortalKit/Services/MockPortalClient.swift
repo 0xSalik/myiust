@@ -72,6 +72,10 @@ public final class MockPortalClient: PortalClient, Sendable {
         return daily
     }
 
+    public func portalImage(url: String) async throws -> Data {
+        DemoData.placeholderImageData
+    }
+
     public func portalPage(route: String) async throws -> PortalPage {
         DemoData.servicePage(route: route)
     }

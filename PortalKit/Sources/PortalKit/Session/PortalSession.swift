@@ -132,7 +132,14 @@ public actor PortalSession {
     private let gate = RequestGate()
     private var lastRequestAt: Date = .distantPast
     private var inFlightGETs: [String: Task<PortalResponse, Error>] = [:]
-    private let minimumSpacing: TimeInterval = 0.25
+    /// The portal blocks clients that ask too quickly, so requests are paced
+    /// like a person moving through pages rather than fired in a burst.
+    private let minimumSpacing: TimeInterval = 1.2
+    /// A hard ceiling on top of the spacing: never more than this many portal
+    /// requests in a rolling minute, whatever the app is asked to do.
+    private let requestsPerMinute = 24
+    private var recentRequests: [Date] = []
+    private var blockedUntil: Date?
 
     private let urlSession: URLSession
 
@@ -162,6 +169,12 @@ public actor PortalSession {
     }
 
     public func currentJar() -> CookieJar { jar }
+
+    /// When the portal's request block lifts, if one is standing.
+    public func requestBlockEnd() -> Date? {
+        guard let blockedUntil, blockedUntil > Date() else { return nil }
+        return blockedUntil
+    }
 
     /// Restores cookies from the Keychain exactly once at launch. This is kept
     /// explicit so a test or demo session can never accidentally pick up a
@@ -203,6 +216,10 @@ public actor PortalSession {
     }
 
     private func perform(_ request: PortalRequest) async throws -> PortalResponse {
+        // While the portal's block stands, asking again only extends it.
+        if let blockedUntil, blockedUntil > Date() {
+            throw PortalError.rateLimited(until: blockedUntil)
+        }
         await gate.acquire()
         defer { Task { await gate.release() } }
 
@@ -216,6 +233,10 @@ public actor PortalSession {
                 try ResponseClassifier.classify(response, isLoginRequest: request.isLoginRequest)
                 return response
             } catch let error as PortalError {
+                if case .rateLimited(let until) = error {
+                    blockedUntil = until ?? Date().addingTimeInterval(180)
+                    throw error
+                }
                 if case .portalUnavailable = error, request.allowsRetry, attempt < maxAttempts {
                     try await backoff(attempt: attempt)
                     continue
@@ -240,7 +261,9 @@ public actor PortalSession {
         if spacing > 0 {
             try? await Task.sleep(for: .seconds(spacing))
         }
+        await waitForRequestBudget()
         lastRequestAt = Date()
+        recentRequests.append(lastRequestAt)
 
         var urlRequest = URLRequest(url: request.url)
         urlRequest.httpMethod = request.method.rawValue
@@ -277,6 +300,19 @@ public actor PortalSession {
             setCookieHeaders: setCookieHeaders,
             redirects: redirectRecorder.hops()
         )
+    }
+
+    /// Keeps the app inside a rolling per-minute budget so a screen that reads
+    /// many pages can never look like a flood to the portal.
+    private func waitForRequestBudget() async {
+        while true {
+            let cutoff = Date().addingTimeInterval(-60)
+            recentRequests.removeAll { $0 < cutoff }
+            guard recentRequests.count >= requestsPerMinute, let oldest = recentRequests.first else { return }
+            let wait = 60 - Date().timeIntervalSince(oldest) + 0.25
+            if wait <= 0 { continue }
+            try? await Task.sleep(for: .seconds(min(wait, 65)))
+        }
     }
 
     private func backoff(attempt: Int) async throws {

@@ -11,6 +11,8 @@ public enum PortalError: Error, LocalizedError, Equatable, Sendable {
     case browserVerificationRequired
     case accountLocked
     case portalUnavailable(String?)
+    /// The portal temporarily blocks a client that asks too quickly.
+    case rateLimited(until: Date?)
     case parse(page: String, reason: String)
     case network(String)
     case http(Int)
@@ -34,6 +36,12 @@ public enum PortalError: Error, LocalizedError, Equatable, Sendable {
             return "This account is locked. Contact the university office."
         case .portalUnavailable(let detail):
             return detail ?? "The portal is unavailable right now."
+        case .rateLimited(let until):
+            if let until {
+                let minutes = max(1, Int(until.timeIntervalSinceNow / 60.rounded(.up)))
+                return "The portal is limiting requests right now. Try again in about \(minutes) minute\(minutes == 1 ? "" : "s"). Nothing was submitted."
+            }
+            return "The portal is limiting requests right now. Wait a few minutes and try again. Nothing was submitted."
         case .parse(let page, _):
             return "Could not read the \(page) page. The portal may have changed."
         case .network:
@@ -56,6 +64,7 @@ public enum PortalError: Error, LocalizedError, Equatable, Sendable {
         case .browserVerificationRequired: return "browser-verification-required"
         case .accountLocked: return "account-locked"
         case .portalUnavailable: return "portal-unavailable"
+        case .rateLimited: return "rate-limited"
         case .parse(let page, let reason): return "parse:\(page):\(reason)"
         case .network: return "network"
         case .http(let code): return "http:\(code)"

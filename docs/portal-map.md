@@ -3,7 +3,7 @@
 Status: **discovery complete for the implemented modules; a few live flows remain
 unverified**.
 Target: `https://studentservice.iust.ac.in/`
-Observation date: 2026-11-03
+Observation date: 2026-11-03, re-checked page by page on 2026-11-23
 Evidence: direct HTTP observations with a desktop browser user agent, authenticated
 read-only probes, browser DevTools inspection, and sanitized fixtures.
 No credentials, cookies, tokens, captcha images, or personal data are recorded here.
@@ -380,6 +380,66 @@ Only read-only receipt rendering is implemented. Portico does not initiate payme
 submit fee forms.
 
 ---
+
+## 6.11 Request limiting (important)
+
+The portal blocks a client that reads too quickly. Every route then answers:
+
+```
+302 → /Blocked.aspx?until=2026-11-23T14:36:37.3105124Z
+```
+
+The block is not per page: while it stands, the whole portal (including a normal
+browser on the same connection) is unavailable until the printed moment. It was
+observed after roughly fifty reads inside a minute.
+
+Portico therefore:
+
+- paces portal requests at least 1.2 s apart, and never more than 24 in a rolling
+  minute, whatever the app is asked to do;
+- recognises `/Blocked.aspx`, reads the `until` timestamp, and stops asking until
+  it passes, instead of retrying into a longer block;
+- reports it calmly ("The portal is limiting requests right now… Nothing was
+  submitted.");
+- keeps the courses it already read when a monthly sweep is cut short;
+- caches a month's daily grid, so re-opening a month costs no requests.
+
+## 6.12 What a portal page carries besides data
+
+Reading every service page showed that most of a page's markup is machinery, not
+student data. The parser must drop:
+
+| Markup | Example | Why it is dropped |
+|---|---|---|
+| Hidden WebForms state | `__VIEWSTATE`, `__EVENTVALIDATION`, `__EVENTTARGET`, `__LASTFOCUS` | State for the postback, never a field to show or edit |
+| Hidden page fields | `ctl00$cphMain$hfSession`, `hfId`, `hfAttributeName` | Same |
+| Antiforgery token | `__RequestVerificationToken` | A token, not student data |
+| Opaque server span | `<span id="payload">` | Not a form field; purpose unknown |
+| Validators | `span[data-val]`, `RequiredFieldValidator`, `ValidationSummary` | Markers and error text, shown only when visible |
+| Update panels | `div#cphMain_upPnlDetails`, `UpdateProgress` | Layout containers |
+| Captions | `<label for=…>`, ids ending in `Label` | Captions for controls already rendered |
+| Shared chrome | everything outside `div.body-content` | Navigation and footer |
+
+What must be kept, and was previously missed:
+
+- **Prose**: instructions written as `p` / `li` (Student Aid Fund, fee notes).
+- **Links**: content-area anchors, including PDF downloads and the tile menu on
+  `/Services/Examination`.
+- **Grid columns and rows**: a control inside a grid is labelled by its column
+  *and* its row, so four "New Particular" boxes stay distinguishable.
+- **Row buttons**: one Print per receipt is labelled with its receipt number.
+- **Checkbox-unlocked fields**: the portal's `enableTextBox(chk, txt)` wiring
+  locks a row's input until its checkbox is ticked; the native form mirrors it.
+- **Form captchas**: `/Services/GrievanceCompose` asks for an image code
+  (`ctl00$cphMain$txtcaptcha`, image `capcha.aspx`). Both `/capcha.aspx` and
+  `/Services/capcha.aspx` serve the image.
+
+## 6.13 Services that are not enabled for every student
+
+`/Services/RS_ResearchDefault` (and `.aspx`) redirects to `/Services/Dashboard`
+for a taught-course student. Portico treats a redirect to a different service as
+"not available for your account" rather than showing the home page under the
+service's own name.
 
 ## 7. WebForms mechanics
 
