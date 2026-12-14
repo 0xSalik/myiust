@@ -99,7 +99,11 @@ public actor SessionVault {
               let jar = try? decoder.decode(CookieJar.self, from: data) else {
             return nil
         }
-        return jar
+        let migrated = jar.allCookies().map { cookie -> StoredCookie in
+            guard cookie.isSessionCookie else { return cookie }
+            return StoredCookie(name: cookie.name, value: cookie.value, domain: cookie.domain, path: cookie.path, expiresAt: nil, isSecure: cookie.isSecure, isHTTPOnly: cookie.isHTTPOnly, sameSite: cookie.sameSite, createdAt: cookie.createdAt, isSessionCookie: true)
+        }.filter { !$0.isExpired() }
+        return CookieJar(cookies: migrated, syntheticLifetime: jar.syntheticLifetime)
     }
 
     public func saveCredentials(_ credentials: StoredCredentials) {

@@ -109,7 +109,10 @@ fun ServiceDetailScreen(
                 )
             },
         )
-        StageScreen {
+        StageScreen(
+            isRefreshing = state.isLoading,
+            onRefresh = { scope.launch { model.loadServicePage(item, force = true) } },
+        ) {
             state.error?.let { error ->
                 item {
                     ErrorCard(error, onRetry = { scope.launch { model.loadServicePage(item, force = true) } })

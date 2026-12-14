@@ -114,10 +114,32 @@ Captchas remain human-solved. The app never reads, OCRs, solves, replays, or
 outsources a captcha, and never writes captcha images or text to storage or
 logs.
 
+## App updates
+
+From version 1.1.1, Portico checks the latest full GitHub release at launch. It compares
+the release tag with the installed version and shows at most one prompt per launch.
+
+- **Update now** opens the Downloads page flow: the release APK is downloaded in the app,
+  checked against the release `.sha256` asset, verified as a Portico package, and handed
+  to Android's installer.
+- **Don't show for this version again** stores that release tag and stays quiet for it.
+  Newer releases still prompt.
+- **Never show** turns update prompts off for good. Manual checks still work.
+- **Settings > App updates** always shows the installed version, the newest release, the
+  changelog, download progress, and an install button. The first install needs Android's
+  permission to install updates from Portico.
+
+Checks are throttled to once every 12 hours, except manual checks. Drafts and prereleases
+never prompt. The iOS build keeps the manual install guide flow because an unsigned IPA
+cannot install itself.
+
 ## Storage and privacy
 
 - Cookies and the optional "remember me" credentials are AES/GCM-encrypted with
-  Android Keystore before being written to private preferences.
+  Android Keystore and written synchronously, so a saved session survives the
+  process being killed right after sign-in. When remember-me is on, the portal's
+  own RememberMe field is submitted as well. Session cookies are kept until the
+  portal rejects them; the server owns real expiry.
 - The WebView fallback receives cookies only while it is open. Its unencrypted
   cookie/storage store is cleared when the fallback closes and again on app
   start; the encrypted native jar is the source of truth.
@@ -137,8 +159,8 @@ Validated on **2026-11-23** with Android Studio's JBR 25 on the
 | Check | Result |
 |---|---|
 | Debug and release builds | `:app:assembleDebug` and `:app:assembleRelease` succeed |
-| Parser/session unit tests | `:app:testDebugUnitTest` — 33 tests, 0 failures |
-| Compose UI tests | `:app:connectedDebugAndroidTest` — 7 tests, 0 failures |
+| Parser/session unit tests | `:app:testDebugUnitTest` — 43 tests, 0 failures |
+| Compose UI tests | `:app:connectedDebugAndroidTest` — 10 tests, 0 failures |
 | Lint | `:app:lintDebug` — 0 errors, 5 warnings (4 dependency-update notices, 1 adaptive-icon folder notice) |
 | Runtime | Debug APK installs and launches; live login captcha renders; WebView fallback renders the official login page |
 | Signed beta APK | `apksigner verify` passes; downloaded release asset installs and launches on API 37 (versionCode 2, versionName 1.1.0) |

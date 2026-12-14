@@ -80,7 +80,10 @@ fun ResultsScreen(
                     )
                 },
             )
-            else -> StageScreen {
+            else -> StageScreen(
+                isRefreshing = model.isLoadingChallenge,
+                onRefresh = { scope.launch { model.beginResults() } },
+            ) {
                 item {
                     StageSection(
                         title = "Standing",

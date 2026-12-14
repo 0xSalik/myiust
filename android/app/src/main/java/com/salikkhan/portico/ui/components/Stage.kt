@@ -148,11 +148,15 @@ fun StageValueRow(
     modifier: Modifier = Modifier,
     emphasise: Boolean = false,
     valueColor: Color? = null,
+    onClick: (() -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     val colors = Stage.colors
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .clip(Stage.shape.md)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(horizontal = Stage.space.row, vertical = Stage.space.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -170,6 +174,10 @@ fun StageValueRow(
             textAlign = TextAlign.End,
             modifier = Modifier.weight(1f),
         )
+        if (trailing != null) {
+            Spacer(Modifier.width(Stage.space.sm))
+            trailing()
+        }
     }
 }
 

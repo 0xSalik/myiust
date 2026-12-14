@@ -38,16 +38,16 @@ private class SecureStore(context: Context) {
         return generator.generateKey()
     }
 
-    fun put(name: String, value: String) {
-        runCatching {
-            val cipher = Cipher.getInstance(TRANSFORMATION)
-            cipher.init(Cipher.ENCRYPT_MODE, key())
-            val encrypted = cipher.doFinal(value.toByteArray(Charsets.UTF_8))
-            val payload = Base64.encodeToString(cipher.iv, Base64.NO_WRAP) + ":" +
-                Base64.encodeToString(encrypted, Base64.NO_WRAP)
-            preferences.edit { putString(name, payload) }
-        }
-    }
+    fun put(name: String, value: String): Boolean = runCatching {
+        val cipher = Cipher.getInstance(TRANSFORMATION)
+        cipher.init(Cipher.ENCRYPT_MODE, key())
+        val encrypted = cipher.doFinal(value.toByteArray(Charsets.UTF_8))
+        val payload = Base64.encodeToString(cipher.iv, Base64.NO_WRAP) + ":" +
+            Base64.encodeToString(encrypted, Base64.NO_WRAP)
+        // Synchronous commit: an async apply can be lost when the process is
+        // killed right after sign-in, which looks exactly like a lost session.
+        preferences.edit().putString(name, payload).commit()
+    }.getOrDefault(false)
 
     fun get(name: String): String? {
         val payload = preferences.getString(name, null) ?: return null
@@ -62,13 +62,9 @@ private class SecureStore(context: Context) {
         }.getOrNull()
     }
 
-    fun remove(name: String) {
-        preferences.edit { remove(name) }
-    }
+    fun remove(name: String): Boolean = preferences.edit().remove(name).commit()
 
-    fun clear() {
-        preferences.edit { clear() }
-    }
+    fun clear(): Boolean = preferences.edit().clear().commit()
 
     private companion object {
         const val ALIAS = "portico.portal.session"
@@ -80,14 +76,28 @@ class SessionVault(context: Context) {
     private val secure = SecureStore(context)
     private val gson = Gson()
 
-    fun saveCookies(jar: CookieJar) {
-        val json = gson.toJson(jar)
-        secure.put(COOKIES, json)
+    fun saveCookies(jar: CookieJar): Boolean {
+        val snapshot = CookieJar(
+            cookies = jar.cookies.filterNot { it.isExpired() }.toMutableList(),
+            syntheticLifetimeSeconds = jar.syntheticLifetimeSeconds,
+        )
+        return secure.put(COOKIES, gson.toJson(snapshot))
     }
 
     fun loadCookies(): CookieJar? {
         val json = secure.get(COOKIES) ?: return null
-        return runCatching { gson.fromJson(json, CookieJar::class.java) }.getOrNull()
+        val loaded = runCatching { gson.fromJson(json, CookieJar::class.java) }.getOrNull() ?: return null
+        // Older builds stamped session cookies with a short synthetic expiry.
+        // The server decides real validity, so migrate them back to session cookies
+        // before pruning anything that has genuinely expired.
+        for (index in loaded.cookies.indices) {
+            val cookie = loaded.cookies[index]
+            if (cookie.isSessionCookie && cookie.expiresAt != null) {
+                loaded.cookies[index] = cookie.copy(expiresAt = null)
+            }
+        }
+        loaded.cookies.removeAll { it.isExpired() }
+        return loaded
     }
 
     fun saveCredentials(credentials: StoredCredentials) {
@@ -129,7 +139,5 @@ class AppCache(context: Context) {
         return runCatching { gson.fromJson(json, type) }.getOrNull()
     }
 
-    fun clear() {
-        preferences.edit { clear() }
-    }
+    fun clear(): Boolean = preferences.edit().clear().commit()
 }

@@ -79,7 +79,10 @@ fun AttendanceScreen(
                     onRetry = { scope.launch { model.loadAttendance(force = true) } },
                 )
             attendance == null -> LoadingState("Reading attendance…")
-            else -> StageScreen {
+            else -> StageScreen(
+                isRefreshing = model.isLoadingAttendance,
+                onRefresh = { scope.launch { model.loadAttendance(force = true) } },
+            ) {
                 item {
                     StageSection(title = "This term") {
                         Column {
@@ -211,7 +214,10 @@ fun AttendanceDetailScreen(
             ErrorState("This course is not in the loaded term.", title = "Course unavailable")
             return@Column
         }
-        StageScreen {
+        StageScreen(
+            isRefreshing = model.isLoadingAttendance,
+            onRefresh = { scope.launch { model.loadAttendance(force = true) } },
+        ) {
             item {
                 StageSection(title = "Summary") {
                     Column {
@@ -369,7 +375,22 @@ fun AttendanceDailyScreen(
                 )
             },
         )
-        StageScreen {
+        StageScreen(
+            isRefreshing = model.isLoadingDaily,
+            onRefresh = {
+                val resolved = option
+                if (course != null && resolved != null) {
+                    scope.launch {
+                        model.loadDailyAttendance(
+                            Course(course.courseId, course.courseName),
+                            course.session,
+                            resolved,
+                            force = true,
+                        )
+                    }
+                }
+            },
+        ) {
             when {
                 model.isLoadingDaily && daily == null ->
                     item { StageCard { StageLoading("Reading the portal's daily grid…") } }

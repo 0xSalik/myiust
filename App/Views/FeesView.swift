@@ -203,11 +203,35 @@ struct ReceiptDetailView: View {
             }
 
             Section {
+                ShareLink(item: shareText(detail)) {
+                    Label("Share receipt details", systemImage: "square.and.arrow.up")
+                }
+            }
+
+            Section {
                 Text("This is a read-only view. Portico cannot print, download, or submit a payment form. Use the official portal for an official printed receipt.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
         }
+    }
+
+    private func shareText(_ detail: ReceiptDetail) -> String {
+        var lines = [
+            "Fee receipt",
+            "Receipt: \(detail.receiptNumber)",
+            "Amount: \(detail.depositedAmount)",
+            "Deposited: \(detail.depositedDate)",
+            "Mode: \(detail.paymentMode)",
+            "Status: \(detail.paymentStatus)"
+        ]
+        if !detail.transactionNumber.isEmpty {
+            lines.append("Transaction: \(detail.transactionNumber)")
+        }
+        if !detail.bankReferenceNumber.isEmpty {
+            lines.append("Bank reference: \(detail.bankReferenceNumber)")
+        }
+        return lines.joined(separator: "\n")
     }
 
     private func load() async {

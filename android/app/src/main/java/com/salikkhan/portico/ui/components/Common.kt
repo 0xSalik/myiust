@@ -53,6 +53,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -122,22 +123,36 @@ fun RefreshAction(onClick: () -> Unit, enabled: Boolean = true, busy: Boolean = 
  * A screen's scrolling body: one gutter, sections separated by whitespace, and
  * room carried round the bottom.
  */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun StageScreen(
     modifier: Modifier = Modifier,
+    isRefreshing: Boolean = false,
+    onRefresh: (() -> Unit)? = null,
     content: LazyListScope.() -> Unit,
 ) {
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            start = Stage.space.gutter,
-            end = Stage.space.gutter,
-            top = Stage.space.sm,
-            bottom = Stage.space.xxl,
-        ),
-        verticalArrangement = Arrangement.spacedBy(Stage.space.lg),
-        content = content,
-    )
+    val list: @Composable () -> Unit = {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = Stage.space.gutter,
+                end = Stage.space.gutter,
+                top = Stage.space.sm,
+                bottom = Stage.space.xxl,
+            ),
+            verticalArrangement = Arrangement.spacedBy(Stage.space.lg),
+            content = content,
+        )
+    }
+    if (onRefresh == null) {
+        Box(modifier.fillMaxSize()) { list() }
+    } else {
+        PullToRefreshBox(
+            isRefreshing = isRefreshing,
+            onRefresh = onRefresh,
+            modifier = modifier.fillMaxSize(),
+        ) { list() }
+    }
 }
 
 @Composable

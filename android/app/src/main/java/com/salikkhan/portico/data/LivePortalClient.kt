@@ -47,6 +47,7 @@ class LivePortalClient(
             registrationFieldName = page.registrationFieldName,
             passwordFieldName = page.passwordFieldName,
             rememberFieldName = page.rememberFieldName,
+            rememberValue = page.rememberValue,
             recaptchaFieldName = page.recaptchaFieldName,
             submitName = page.submitName,
             submitValue = page.submitValue,
@@ -58,12 +59,16 @@ class LivePortalClient(
         password: String,
         captcha: String,
         challenge: LoginChallenge,
+        remember: Boolean = false,
     ) {
         val values = linkedMapOf(
             challenge.registrationFieldName to registrationNumber,
             challenge.passwordFieldName to password,
             challenge.captchaFieldName to captcha,
         )
+        if (remember && challenge.rememberFieldName != null) {
+            values[challenge.rememberFieldName] = challenge.rememberValue?.ifEmpty { "on" } ?: "on"
+        }
         challenge.recaptchaFieldName?.let { field ->
             values[field] = challenge.pageState.hiddenFields[field] ?: ""
         }
@@ -139,7 +144,13 @@ class LivePortalClient(
         val account = session.request(PortalRequest.get(url("/Services/AccountDetails")))
         var profile = ProfileParser.parse(account.text)
         val balance = ProfileParser.balance(account.text).orEmpty()
-        val registration = runCatching { registrationDetails(null) }.getOrNull()
+        val registration = try {
+            registrationDetails(null)
+        } catch (error: kotlinx.coroutines.CancellationException) {
+            throw error
+        } catch (_: Throwable) {
+            null
+        }
         if (registration != null) {
             profile = profile.copy(
                 rollNumber = registration.rollNumber,
@@ -573,7 +584,7 @@ class LivePortalClient(
 
     fun currentCookies(): List<StoredCookie> = session.currentJar().allCookies()
 
-    fun adoptCookies(cookies: List<StoredCookie>) {
+    suspend fun adoptCookies(cookies: List<StoredCookie>) {
         session.adopt(CookieJar(cookies.toMutableList(), 30 * 60))
     }
 

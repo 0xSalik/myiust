@@ -260,15 +260,41 @@ final class AppModel {
                 let snapshot = try await client.dashboard()
                 apply(snapshot)
                 homeError = nil
+            } catch is CancellationError {
+                didStart = false
+                return
             } catch {
                 if consumeSessionExpiry(error) { return }
                 homeError = readable(error)
             }
+        } catch is CancellationError {
+            didStart = false
+            return
         } catch {
-            phase = .signedOut
-            if !consumeSessionExpiry(error) {
+            if consumeSessionExpiry(error) { return }
+            // A network blip, outage, or portal rate limit is not a sign-out.
+            // Keep the saved session and cached record, then let Home retry.
+            if isTransientRestoreError(error) {
+                loadCachedData()
+                phase = .signedIn
+                loginError = nil
+                homeError = readable(error)
+            } else {
+                phase = .signedOut
                 loginError = readable(error)
             }
+        }
+    }
+
+    private func isTransientRestoreError(_ error: Error) -> Bool {
+        guard let portalError = error as? PortalError else { return false }
+        switch portalError {
+        case .network, .portalUnavailable, .rateLimited:
+            return true
+        case .http(let code):
+            return code == 429 || (500...599).contains(code)
+        default:
+            return false
         }
     }
 
@@ -343,7 +369,8 @@ final class AppModel {
                 registrationNumber: registrationNumber.trimmingCharacters(in: .whitespacesAndNewlines),
                 password: password,
                 captcha: captcha.trimmingCharacters(in: .whitespacesAndNewlines),
-                challenge: challenge
+                challenge: challenge,
+                remember: remember
             )
             await finishSignIn(
                 remember: remember,

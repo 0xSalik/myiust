@@ -10,6 +10,7 @@ public struct LoginPage: Sendable {
     public var registrationFieldName: String
     public var passwordFieldName: String
     public var rememberFieldName: String?
+    public var rememberValue: String?
     public var recaptchaFieldName: String?
     public var submitName: String
     public var submitValue: String
@@ -24,6 +25,7 @@ public struct LoginPage: Sendable {
         registrationFieldName: String,
         passwordFieldName: String,
         rememberFieldName: String?,
+        rememberValue: String? = nil,
         recaptchaFieldName: String? = nil,
         submitName: String,
         submitValue: String,
@@ -37,6 +39,7 @@ public struct LoginPage: Sendable {
         self.registrationFieldName = registrationFieldName
         self.passwordFieldName = passwordFieldName
         self.rememberFieldName = rememberFieldName
+        self.rememberValue = rememberValue
         self.recaptchaFieldName = recaptchaFieldName
         self.submitName = submitName
         self.submitValue = submitValue
@@ -83,6 +86,7 @@ public enum LoginParser {
             DOM.attr(input, "name").lowercased() == "g-recaptcha-response"
         }
 
+        let remember = named(["RememberMe"])
         return LoginPage(
             pageState: state,
             pageURL: pageURL,
@@ -91,7 +95,8 @@ public enum LoginParser {
             captchaFieldName: DOM.attr(captcha, "name"),
             registrationFieldName: DOM.attr(registration, "name"),
             passwordFieldName: DOM.attr(password, "name"),
-            rememberFieldName: named(["RememberMe"]).map { DOM.attr($0, "name") },
+            rememberFieldName: remember.map { DOM.attr($0, "name") },
+            rememberValue: remember.map { DOM.attr($0, "value") },
             recaptchaFieldName: recaptcha.map { DOM.attr($0, "name") },
             submitName: DOM.attr(submit, "name"),
             submitValue: DOM.attr(submit, "value").isEmpty ? "Log in" : DOM.attr(submit, "value"),

@@ -68,6 +68,14 @@ latest commits.
   requests (≥1.2 s apart, ≤24/minute), recognises the block, waits it out, and keeps
   partial results instead of failing the screen.
 
+- Android session retention was hardened: the portal RememberMe choice is now submitted,
+  secret writes commit synchronously, session cookies are kept until the portal rejects
+  them, startup survives transient network and rate-limit failures with cached data, and
+  the followed block page is classified as rate-limited.
+- Android in-app updates check the latest full GitHub release, show the changelog, verify
+  the APK checksum and package, and hand off to the system installer. Prompt choices are
+  stored per version or forever.
+
 ### Automated tests
 
 | Suite | Result |
@@ -77,8 +85,8 @@ latest commits.
 | Debug builds | iPhone 17 Pro / iOS 26.5 and iPad Pro 11-inch (M5) / iOS 26.5 succeed |
 | Release build | `generic/platform=iOS` Release build succeeds with code signing disabled; packaged as `dist/Portico-1.0.0.ipa` |
 | Demo exclusion | Release binary contains no demo entry-point text, demo student data, `DemoData`, or `MockPortalClient` symbols |
-| Android parser/session tests | `:app:testDebugUnitTest` — 11 tests, 0 failures |
-| Android Compose UI tests | `:app:connectedDebugAndroidTest` — 4 tests, 0 failures on API 37 |
+| Android parser/session tests | `:app:testDebugUnitTest` — 43 tests, 0 failures |
+| Android Compose UI tests | `:app:connectedDebugAndroidTest` — 10 tests, 0 failures on API 37 |
 | Android lint | `:app:lintDebug` — 0 errors, 5 warnings (4 dependency-update notices, 1 versioned adaptive-icon folder notice) |
 | Android release fixture exclusion | No preview/test fixture strings in the release APK |
 

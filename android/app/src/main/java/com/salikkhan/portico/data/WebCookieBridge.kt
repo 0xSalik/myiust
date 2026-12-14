@@ -16,7 +16,6 @@ class WebCookieBridge(private val context: Context) {
         manager.flush()
         val raw = manager.getCookie(PortalSession.PORTAL_BASE_URL).orEmpty()
         if (raw.isEmpty()) return emptyList()
-        val now = System.currentTimeMillis()
         return raw.split(";").mapNotNull { part ->
             val trimmed = part.trim()
             val equals = trimmed.indexOf('=')
@@ -29,7 +28,8 @@ class WebCookieBridge(private val context: Context) {
                 value = value,
                 domain = PortalSession.PORTAL_HOST,
                 path = "/",
-                expiresAt = now + 30 * 60 * 1000,
+                // CookieManager does not expose expiry. Let the portal decide.
+                expiresAt = null,
                 isSecure = true,
                 isHTTPOnly = true,
                 isSessionCookie = true,

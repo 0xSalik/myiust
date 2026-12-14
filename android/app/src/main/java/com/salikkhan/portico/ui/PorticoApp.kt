@@ -31,6 +31,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -61,7 +63,12 @@ import com.salikkhan.portico.ui.screens.ResultsCourseDetailScreen
 import com.salikkhan.portico.ui.screens.ResultsScreen
 import com.salikkhan.portico.ui.screens.ServiceDetailScreen
 import com.salikkhan.portico.ui.screens.ServicesScreen
+import com.salikkhan.portico.data.UpdateUiState
+import com.salikkhan.portico.ui.screens.canRequestInstalls
+import com.salikkhan.portico.ui.screens.launchInstaller
 import com.salikkhan.portico.ui.screens.SettingsScreen
+import com.salikkhan.portico.ui.screens.UpdateAvailableDialog
+import com.salikkhan.portico.ui.screens.UpdatesScreen
 
 /** Services opened from a page's own links are not all in the catalog. */
 private val serviceRegistry = mutableMapOf<String, com.salikkhan.portico.data.ServiceItem>()
@@ -89,7 +96,7 @@ private val topTabs = listOf(
 
 @Composable
 fun PorticoApp(model: AppModel, autoStart: Boolean = true) {
-    LaunchedEffect(autoStart) { if (autoStart) model.start() }
+    LaunchedEffect(autoStart) { if (autoStart) model.beginStart() }
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(model.message) {
@@ -123,6 +130,24 @@ fun PorticoApp(model: AppModel, autoStart: Boolean = true) {
 
     if (model.phase == AppPhase.SignedIn) {
         CaptchaDialog(model)
+    }
+
+    // The prompt also belongs on the sign-in screen: an update matters before
+    // sign-in, not only after it.
+    if (model.phase != AppPhase.SignedIn) {
+        UpdateAvailableDialog(model = model) { info ->
+            model.hideUpdateDialog()
+            model.requestUpdateDownload(info)
+        }
+        val context = androidx.compose.ui.platform.LocalContext.current
+        var launched by remember { mutableStateOf<Set<String>>(emptySet()) }
+        LaunchedEffect(model.updateState) {
+            val ready = model.updateState as? UpdateUiState.ReadyToInstall
+            if (ready != null && ready.file.absolutePath !in launched && canRequestInstalls(context)) {
+                launched = launched + ready.file.absolutePath
+                launchInstaller(context, ready.file)
+            }
+        }
     }
 }
 
@@ -334,7 +359,14 @@ private fun SignedInApp(model: AppModel) {
                 RegistrationScreen(model = model, onBack = { navController.popBackStack() })
             }
             composable("settings") {
-                SettingsScreen(model = model, onBack = { navController.popBackStack() })
+                SettingsScreen(
+                    model = model,
+                    onBack = { navController.popBackStack() },
+                    onOpenUpdates = { navController.navigate("updates") },
+                )
+            }
+            composable("updates") {
+                UpdatesScreen(model = model, onBack = { navController.popBackStack() })
             }
             composable("awards") {
                 AwardsScreen(model = model, onBack = { navController.popBackStack() })
@@ -343,6 +375,11 @@ private fun SignedInApp(model: AppModel) {
                 CoursesForExamScreen(model = model, onBack = { navController.popBackStack() })
             }
         }
+    }
+    UpdateAvailableDialog(model = model) { info ->
+        model.hideUpdateDialog()
+        navController.navigate("updates")
+        model.requestUpdateDownload(info)
     }
 }
 

@@ -250,12 +250,12 @@ fun LoginScreen(model: AppModel) {
                         Spacer(Modifier.width(Stage.space.sm))
                         Column {
                             Text(
-                                "Remember on this device",
+                                "Stay signed in on this device",
                                 style = Stage.type.body,
                                 color = Stage.colors.textStrong,
                             )
                             Text(
-                                "Saved in Android Keystore encryption.",
+                                "Keeps the portal session active and saves your sign-in details encrypted.",
                                 style = Stage.type.caption,
                                 color = Stage.colors.text,
                             )

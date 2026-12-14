@@ -68,7 +68,10 @@ fun HomeScreen(
                 RefreshAction(onClick = { scope.launch { model.refreshHome() } }, busy = model.isLoadingDashboard)
             },
         )
-        StageScreen {
+        StageScreen(
+            isRefreshing = model.isLoadingDashboard,
+            onRefresh = { scope.launch { model.refreshHome() } },
+        ) {
             if (model.isLoadingDashboard && model.dashboard == null) {
                 item { StageCard { StageLoading("Reading your portal record…") } }
             }

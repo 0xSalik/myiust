@@ -90,7 +90,11 @@ object ResponseClassifier {
             throw PortalError.Http(response.statusCode)
         }
 
-        val finalPath = response.finalURL.toHttpUrlOrNull()?.encodedPath?.lowercase().orEmpty()
+        val finalUrl = response.finalURL.toHttpUrlOrNull()
+        val finalPath = finalUrl?.encodedPath?.lowercase().orEmpty()
+        if (finalPath.contains("blocked")) {
+            throw PortalError.RateLimited(blockedUntil(response.finalURL))
+        }
         if (loginPathMarkers.any { finalPath.contains(it) }) throw PortalError.SessionExpired
 
         if (response.statusCode == 401 || response.statusCode == 403) {
@@ -204,24 +208,24 @@ class PortalSession(
 
     fun currentJar(): CookieJar = jar
 
-    fun loadPersistedCookies() {
-        val persisted = vault?.loadCookies() ?: return
+    suspend fun loadPersistedCookies() = withContext(Dispatchers.IO) {
+        val persisted = vault?.loadCookies() ?: return@withContext
         jar = persisted
         jar.syntheticLifetimeSeconds = syntheticLifetime
     }
 
-    fun adopt(input: CookieJar) {
+    suspend fun adopt(input: CookieJar) = withContext(Dispatchers.IO) {
         jar.importCookies(input.allCookies())
         vault?.saveCookies(jar)
     }
 
-    fun replace(input: CookieJar) {
+    suspend fun replace(input: CookieJar) = withContext(Dispatchers.IO) {
         jar = input
         jar.syntheticLifetimeSeconds = syntheticLifetime
         vault?.saveCookies(jar)
     }
 
-    fun wipe() {
+    suspend fun wipe() = withContext(Dispatchers.IO) {
         jar = CookieJar(syntheticLifetimeSeconds = syntheticLifetime)
         vault?.deleteAll()
     }

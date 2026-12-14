@@ -11,6 +11,7 @@ data class LoginPage(
     val registrationFieldName: String,
     val passwordFieldName: String,
     val rememberFieldName: String?,
+    val rememberValue: String? = null,
     val recaptchaFieldName: String?,
     val submitName: String,
     val submitValue: String,
@@ -48,6 +49,7 @@ object LoginParser {
         val captchaURL = captchaImage?.let {
             DOM.absoluteURL(DOM.attr(it, "src"), pageURL)
         }
+        val remember = named(listOf("RememberMe"))
         val recaptcha = inputs.firstOrNull {
             DOM.attr(it, "name").equals("g-recaptcha-response", ignoreCase = true)
         }
@@ -60,7 +62,8 @@ object LoginParser {
             captchaFieldName = DOM.attr(captcha, "name"),
             registrationFieldName = DOM.attr(registration, "name"),
             passwordFieldName = DOM.attr(password, "name"),
-            rememberFieldName = named(listOf("RememberMe"))?.let { DOM.attr(it, "name") },
+            rememberFieldName = remember?.let { DOM.attr(it, "name") },
+            rememberValue = remember?.let { DOM.attr(it, "value") },
             recaptchaFieldName = recaptcha?.let { DOM.attr(it, "name") },
             submitName = DOM.attr(submit, "name"),
             submitValue = DOM.attr(submit, "value").ifEmpty { "Log in" },

@@ -45,6 +45,7 @@ public final class LivePortalClient: PortalClient, Sendable {
             registrationFieldName: page.registrationFieldName,
             passwordFieldName: page.passwordFieldName,
             rememberFieldName: page.rememberFieldName,
+            rememberValue: page.rememberValue,
             recaptchaFieldName: page.recaptchaFieldName,
             submitName: page.submitName,
             submitValue: page.submitValue
@@ -55,13 +56,18 @@ public final class LivePortalClient: PortalClient, Sendable {
         registrationNumber: String,
         password: String,
         captcha: String,
-        challenge: LoginChallenge
+        challenge: LoginChallenge,
+        remember: Bool = false
     ) async throws {
         var values = [
             challenge.registrationFieldName: registrationNumber,
             challenge.passwordFieldName: password,
             challenge.captchaFieldName: captcha
         ]
+        if remember, let rememberFieldName = challenge.rememberFieldName {
+            let value = challenge.rememberValue ?? ""
+            values[rememberFieldName] = value.isEmpty ? "on" : value
+        }
         if let recaptchaFieldName = challenge.recaptchaFieldName {
             values[recaptchaFieldName] = challenge.pageState.hiddenFields[recaptchaFieldName] ?? ""
         }

@@ -461,6 +461,7 @@ data class LoginChallenge(
     val registrationFieldName: String,
     val passwordFieldName: String,
     val rememberFieldName: String?,
+    val rememberValue: String? = null,
     val recaptchaFieldName: String?,
     val submitName: String,
     val submitValue: String,
@@ -563,7 +564,12 @@ data class CookieJar(
     }
 
     fun importCookies(incoming: List<StoredCookie>, now: Long = System.currentTimeMillis()) {
-        for (cookie in incoming) {
+        for (incomingCookie in incoming) {
+            val cookie = if (incomingCookie.isSessionCookie) {
+                incomingCookie.copy(expiresAt = null)
+            } else {
+                incomingCookie
+            }
             if (cookie.isExpired(now)) continue
             cookies.removeAll { it.identity == cookie.identity }
             cookies.add(cookie)
@@ -615,8 +621,9 @@ data class CookieJar(
             }
 
             if (maxAge != null) expires = now + maxAge!! * 1000
+            // Session cookies are kept until the portal rejects them. The server
+            // owns real session expiry; a client-side timer only logged students out.
             val isSession = expires == null
-            if (isSession) expires = now + syntheticLifetimeSeconds * 1000
 
             return StoredCookie(
                 name = name,

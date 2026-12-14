@@ -1,9 +1,19 @@
 package com.salikkhan.portico.ui.screens
 
+import androidx.core.net.toUri
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.material.icons.filled.Phone
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.ContentCopy
+import android.widget.Toast
+import android.content.Intent
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Logout
@@ -13,6 +23,8 @@ import androidx.compose.material.icons.filled.CurrencyRupee
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -26,6 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import com.salikkhan.portico.AppModel
 import com.salikkhan.portico.data.FeeReceipt
 import com.salikkhan.portico.data.ReceiptDetail
@@ -74,7 +87,10 @@ fun FeesScreen(model: AppModel, onOpenReceipt: (String) -> Unit, onBack: (() -> 
                 onRetry = { scope.launch { model.loadFees(force = true) } },
             )
             fees == null -> LoadingState("Reading your fee record…")
-            else -> StageScreen {
+            else -> StageScreen(
+                isRefreshing = model.isLoadingFees,
+                onRefresh = { scope.launch { model.loadFees(force = true) } },
+            ) {
                 item {
                     StageSection(title = "Balance") {
                         Column {
@@ -130,6 +146,7 @@ fun FeesScreen(model: AppModel, onOpenReceipt: (String) -> Unit, onBack: (() -> 
 @Composable
 fun ReceiptDetailScreen(model: AppModel, receiptNumber: String, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     var detail by remember { mutableStateOf<ReceiptDetail?>(null) }
     var loading by remember { mutableStateOf(true) }
 
@@ -155,8 +172,9 @@ fun ReceiptDetailScreen(model: AppModel, receiptNumber: String, onBack: () -> Un
                     }
                 },
             )
-            else -> StageScreen {
+            else -> {
                 val d = detail!!
+                StageScreen {
                 item {
                     StageSection(title = "Payment") {
                         Column {
@@ -187,6 +205,30 @@ fun ReceiptDetailScreen(model: AppModel, receiptNumber: String, onBack: () -> Un
                     }
                 }
                 item {
+                    StageQuietButton(
+                        text = "Share receipt details",
+                        icon = Icons.Filled.Share,
+                        onClick = {
+                            val text = buildString {
+                                appendLine("Fee receipt")
+                                appendLine("Receipt: ${d.receiptNumber}")
+                                appendLine("Amount: ₹${d.depositedAmount}")
+                                appendLine("Deposited: ${d.depositedDate}")
+                                appendLine("Mode: ${d.paymentMode}")
+                                appendLine("Status: ${d.paymentStatus}")
+                                if (d.transactionNumber.isNotEmpty()) appendLine("Transaction: ${d.transactionNumber}")
+                                if (d.bankReferenceNumber.isNotEmpty()) appendLine("Bank reference: ${d.bankReferenceNumber}")
+                            }.trim()
+                            val send = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_SUBJECT, "Fee receipt ${d.receiptNumber}")
+                                putExtra(Intent.EXTRA_TEXT, text)
+                            }
+                            runCatching { context.startActivity(Intent.createChooser(send, "Share receipt")) }
+                        },
+                    )
+                }
+                item {
                     StageSection(title = "Bank") {
                         Column {
                             StageValueRow("Transaction", d.transactionNumber)
@@ -196,6 +238,7 @@ fun ReceiptDetailScreen(model: AppModel, receiptNumber: String, onBack: () -> Un
                             StageValueRow("Account", d.accountNumber ?: "—")
                         }
                     }
+                }
                 }
             }
         }
@@ -226,7 +269,10 @@ fun RegistrationScreen(model: AppModel, onBack: () -> Unit) {
             )
             else -> {
                 val record = registration!!
-                StageScreen {
+                StageScreen(
+                    isRefreshing = model.isLoadingRegistration,
+                    onRefresh = { scope.launch { model.loadRegistration(force = true) } },
+                ) {
                 item {
                     StageSection(title = "This session") {
                         Column {
@@ -277,6 +323,20 @@ fun ProfileScreen(
     onOpenRegistration: () -> Unit,
 ) {
     val profile = model.profile
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    LaunchedEffect(Unit) {
+        model.loadHome()
+        model.loadRegistrationIfNeeded()
+    }
+    fun copyValue(label: String, value: String) {
+        clipboard.setText(AnnotatedString(value))
+        Toast.makeText(context, "$label copied", Toast.LENGTH_SHORT).show()
+    }
+    fun openExternal(uri: String) {
+        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri.toUri())) }
+    }
     Column {
         PorticoTopBar(
             title = "Profile",
@@ -286,7 +346,10 @@ fun ProfileScreen(
                 }
             },
         )
-        StageScreen {
+        StageScreen(
+            isRefreshing = model.isLoadingDashboard,
+            onRefresh = { scope.launch { model.refreshHome() } },
+        ) {
             item {
                 StageCard {
                     StageRow(
@@ -304,9 +367,19 @@ fun ProfileScreen(
                 item {
                     StageSection(title = "Record") {
                         Column {
-                            StageValueRow("Registration", record.registrationNumber)
+                            StageValueRow(
+                                "Registration",
+                                record.registrationNumber,
+                                onClick = { copyValue("Registration number", record.registrationNumber) },
+                                trailing = { CopyMark() },
+                            )
                             StageDivider()
-                            StageValueRow("Roll number", record.rollNumber)
+                            StageValueRow(
+                                "Roll number",
+                                record.rollNumber,
+                                onClick = { copyValue("Roll number", record.rollNumber) },
+                                trailing = { CopyMark() },
+                            )
                             StageDivider()
                             StageValueRow("Parentage", record.parentage)
                             StageDivider()
@@ -322,17 +395,51 @@ fun ProfileScreen(
                     item {
                         StageSection(title = "Contact") {
                             Column {
-                                if (!record.email.isNullOrEmpty()) StageValueRow("Email", record.email)
+                                if (!record.email.isNullOrEmpty()) {
+                                    StageValueRow(
+                                        "Email",
+                                        record.email!!,
+                                        valueColor = Stage.colors.accentText,
+                                        onClick = { openExternal("mailto:${record.email}") },
+                                        trailing = { StageIconTile(Icons.Filled.Email, tone = StageTone.Accent, size = 24) },
+                                    )
+                                }
                                 if (!record.phone.isNullOrEmpty()) {
                                     StageDivider()
-                                    StageValueRow("Phone", record.phone)
+                                    StageValueRow(
+                                        "Phone",
+                                        record.phone!!,
+                                        valueColor = Stage.colors.accentText,
+                                        onClick = { openExternal("tel:${record.phone.filter { it.isDigit() || it == '+' }}") },
+                                        trailing = { StageIconTile(Icons.Filled.Phone, tone = StageTone.Accent, size = 24) },
+                                    )
+                                }
+                                if (!record.address.isNullOrEmpty()) {
+                                    StageDivider()
+                                    StageValueRow("Address", record.address!!)
                                 }
                                 if (!record.abcID.isNullOrEmpty()) {
                                     StageDivider()
-                                    StageValueRow("ABC ID", record.abcID)
+                                    StageValueRow(
+                                        "ABC ID",
+                                        record.abcID!!,
+                                        onClick = { copyValue("ABC ID", record.abcID!!) },
+                                        trailing = { CopyMark() },
+                                    )
                                 }
                             }
                         }
+                    }
+                }
+            }
+            item {
+                StageSection(title = "Academics") {
+                    Column {
+                        StageValueRow("Calculated CGPA", model.cgpaText)
+                        StageDivider()
+                        StageValueRow("Attendance", model.overallAttendanceText)
+                        StageDivider()
+                        StageValueRow("Dues", model.duesText)
                     }
                 }
             }
@@ -367,6 +474,16 @@ fun ProfileScreen(
 }
 
 @Composable
+private fun CopyMark() {
+    Icon(
+        Icons.Filled.ContentCopy,
+        contentDescription = "Copy",
+        tint = Stage.colors.iconFaint,
+        modifier = Modifier.size(16.dp),
+    )
+}
+
+@Composable
 private fun Arrow() {
     Icon(
         Icons.AutoMirrored.Filled.KeyboardArrowRight,
@@ -377,7 +494,7 @@ private fun Arrow() {
 
 /** Settings: privacy, cache and signing out. */
 @Composable
-fun SettingsScreen(model: AppModel, onBack: () -> Unit) {
+fun SettingsScreen(model: AppModel, onBack: () -> Unit, onOpenUpdates: () -> Unit = {}) {
     val scope = rememberCoroutineScope()
     var confirmSignOut by remember { mutableStateOf(false) }
 
@@ -422,6 +539,32 @@ fun SettingsScreen(model: AppModel, onBack: () -> Unit) {
                         StageValueRow("Version", model.appVersion)
                         StageDivider()
                         StageValueRow("Portal", "studentservice.iust.ac.in")
+                        StageDivider()
+                        StageRow(
+                            title = "App updates",
+                            subtitle = when (val updateState = model.updateState) {
+                                is com.salikkhan.portico.data.UpdateUiState.Available ->
+                                    "Portico ${updateState.info.versionName} is available"
+                                is com.salikkhan.portico.data.UpdateUiState.ReadyToInstall ->
+                                    "Portico ${updateState.info.versionName} is downloaded"
+                                is com.salikkhan.portico.data.UpdateUiState.Downloading -> "Downloading an update"
+                                is com.salikkhan.portico.data.UpdateUiState.Checking -> "Checking GitHub…"
+                                is com.salikkhan.portico.data.UpdateUiState.UpToDate -> "You are up to date"
+                                is com.salikkhan.portico.data.UpdateUiState.Error -> "Update check failed"
+                                else -> "Check GitHub for the newest release"
+                            },
+                            leading = { StageIconTile(Icons.Filled.SystemUpdate, tone = StageTone.Accent) },
+                            trailing = {
+                                if (model.updateState is com.salikkhan.portico.data.UpdateUiState.Available ||
+                                    model.updateState is com.salikkhan.portico.data.UpdateUiState.ReadyToInstall
+                                ) {
+                                    StagePill("New", StageTone.Accent)
+                                } else {
+                                    Arrow()
+                                }
+                            },
+                            onClick = onOpenUpdates,
+                        )
                     }
                 }
             }

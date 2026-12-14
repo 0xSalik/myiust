@@ -103,8 +103,13 @@ portal page. The image captcha must still be entered by a human.
    repository, then choose the option to install anyway.
 4. Open Portico from the app drawer.
 
-Portico is not a Play Store build, so it does not update through the Play Store. Check the
-GitHub release page for newer versions.
+Portico is not a Play Store build. From version 1.1.1, the Android app checks GitHub
+releases itself. When a newer full release is available, opening the app can show an
+update prompt with **Update now**, **Don't show for this version again**, and
+**Never show**. You can also open **Settings > App updates** at any time to read the
+changelog, download the APK, and continue in Android's installer. The first install
+needs Android's permission to install from Portico. Builds before 1.1.1 update manually
+from GitHub.
 
 The certificate SHA-256 for the signed APK is:
 

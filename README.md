@@ -9,7 +9,7 @@ not endorse it. The official portal remains the source of truth for every record
 submission.
 
 Current release: [Portico 1.1.0](https://github.com/0xSalik/portico/releases/latest).
-Both platforms are at version 1.1.0, build 2.
+The codebase is at version 1.1.1, build 3, for the next update on both platforms.
 
 ## Screenshots
 

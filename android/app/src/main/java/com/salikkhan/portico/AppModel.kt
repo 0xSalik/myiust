@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
 import com.salikkhan.portico.data.AppCache
 import com.salikkhan.portico.data.AttendanceOverview
 import com.salikkhan.portico.data.AttendanceSnapshot
@@ -30,9 +31,17 @@ import com.salikkhan.portico.data.AttendanceMonthOption
 import com.salikkhan.portico.data.Course
 import com.salikkhan.portico.data.PortalAction
 import com.salikkhan.portico.data.ServiceItem
+import com.salikkhan.portico.data.GitHubReleaseInfo
+import com.salikkhan.portico.data.GitHubUpdateClient
 import com.salikkhan.portico.data.StoredCredentials
+import com.salikkhan.portico.data.UpdateException
+import com.salikkhan.portico.data.UpdatePreferences
+import com.salikkhan.portico.data.UpdateUiState
 import com.salikkhan.portico.data.WebCookieBridge
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
 
@@ -75,6 +84,7 @@ class AppModel(application: Application) : AndroidViewModel(application) {
 
     private var client: LivePortalClient = LivePortalClient(PortalSession(vault = vault))
     private var didStart = false
+    private var startJob: Job? = null
     private var didLoadRememberedCredentials = false
 
     var phase by mutableStateOf(AppPhase.Starting)
@@ -176,11 +186,35 @@ class AppModel(application: Application) : AndroidViewModel(application) {
     var receiptError by mutableStateOf<String?>(null)
         private set
 
+    var updateState by mutableStateOf<UpdateUiState>(UpdateUiState.Idle)
+        internal set
+    var updateDialogVisible by mutableStateOf(false)
+        internal set
+
+    private val updatePreferences = UpdatePreferences(application)
+    private val updateClient = GitHubUpdateClient()
+    private var updateCheckJob: Job? = null
+    private var updateDownloadJob: Job? = null
+    private var updatePromptDismissedThisRun = false
+
     val portalLoginURL: String get() = client.loginURL
     val liveActionsAllowed: Boolean get() = true
     val isDemo: Boolean get() = false
 
     // MARK: - Lifecycle
+
+    /**
+     * Starts restore work in the ViewModel scope. Composition coming and going
+     * (rotation, navigation, returning from the fallback browser) must not
+     * cancel a restore that is already deciding whether the session is alive.
+     */
+    fun beginStart() {
+        if (startJob?.isActive == true) return
+        startJob = viewModelScope.launch {
+            start()
+            checkForUpdates(force = false)
+        }
+    }
 
     suspend fun start() {
         if (didStart) return
@@ -206,7 +240,22 @@ class AppModel(application: Application) : AndroidViewModel(application) {
 
         isLoadingDashboard = true
         try {
-            if (!client.restoreSession()) {
+            val restored = try {
+                client.restoreSession()
+            } catch (error: CancellationException) {
+                didStart = false
+                throw error
+            } catch (error: CancellationException) {
+            throw error
+        } catch (error: Throwable) {
+                if (consumeSessionExpiry(error)) return
+                // A network blip, a portal outage, or the portal's request
+                // block is not a sign-out. Keep the saved session and show the
+                // cached record with a retry instead of dropping to login.
+                enterSignedInDegraded(error)
+                return
+            }
+            if (!restored) {
                 phase = AppPhase.SignedOut
                 return
             }
@@ -216,16 +265,25 @@ class AppModel(application: Application) : AndroidViewModel(application) {
                 val snapshot = client.dashboard()
                 apply(snapshot)
                 homeError = null
-            } catch (error: Throwable) {
+            } catch (error: CancellationException) {
+                didStart = false
+                throw error
+            } catch (error: CancellationException) {
+            throw error
+        } catch (error: Throwable) {
                 if (consumeSessionExpiry(error)) return
                 homeError = readable(error)
             }
-        } catch (error: Throwable) {
-            phase = AppPhase.SignedOut
-            if (!consumeSessionExpiry(error)) loginError = readable(error)
         } finally {
             isLoadingDashboard = false
         }
+    }
+
+    private fun enterSignedInDegraded(error: Throwable) {
+        loadCachedData()
+        phase = AppPhase.SignedIn
+        loginError = null
+        homeError = readable(error)
     }
 
     suspend fun prepareLogin() {
@@ -249,6 +307,8 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         try {
             loginChallenge = client.loginChallenge()
             loginChallengeGeneration++
+        } catch (error: CancellationException) {
+            throw error
         } catch (error: Throwable) {
             if (!consumeSessionExpiry(error)) {
                 loginError = "Could not load the portal sign-in page. ${readable(error)}"
@@ -288,9 +348,11 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         isLoadingLogin = true
         loginError = null
         try {
-            client.signIn(registration, password, code, challenge)
+            client.signIn(registration, password, code, challenge, remember)
             finishSignIn(remember, registration, password)
             return true
+        } catch (error: CancellationException) {
+            throw error
         } catch (error: Throwable) {
             if (consumeSessionExpiry(error)) return false
             loginError = readable(error)
@@ -317,6 +379,8 @@ class AppModel(application: Application) : AndroidViewModel(application) {
             }
             finishSignIn(false, "", "")
             return true
+        } catch (error: CancellationException) {
+            throw error
         } catch (error: Throwable) {
             if (!consumeSessionExpiry(error)) loginError = readable(error)
             return false
@@ -349,6 +413,8 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         try {
             apply(client.dashboard())
             homeError = null
+        } catch (error: CancellationException) {
+            throw error
         } catch (error: Throwable) {
             if (consumeSessionExpiry(error)) return
             homeError = readable(error)
@@ -395,6 +461,8 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         try {
             apply(client.dashboard())
             homeError = null
+        } catch (error: CancellationException) {
+            throw error
         } catch (error: Throwable) {
             if (!consumeSessionExpiry(error)) homeError = readable(error)
         } finally {
@@ -414,7 +482,13 @@ class AppModel(application: Application) : AndroidViewModel(application) {
 
     suspend fun loadAttendanceMonthsIfNeeded() {
         if (phase != AppPhase.SignedIn || attendanceMonths.isNotEmpty()) return
-        attendanceMonths = runCatching { client.attendanceMonthOptions(sessionName) }.getOrDefault(emptyList())
+        attendanceMonths = try {
+            client.attendanceMonthOptions(sessionName)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Throwable) {
+            emptyList()
+        }
     }
 
     /** Reading a month again must not ask the portal again. */
@@ -432,6 +506,8 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         try {
             val daily = client.attendanceDaily(course, session, month)
             dailyAttendance = dailyAttendance + (key to daily)
+        } catch (error: CancellationException) {
+            throw error
         } catch (error: Throwable) {
             if (consumeSessionExpiry(error)) return
             dailyError = readable(error)
@@ -455,6 +531,10 @@ class AppModel(application: Application) : AndroidViewModel(application) {
             servicePages = servicePages + (item.route to ServicePageState(page = page, values = initialValues(page)))
             serviceCaptchaImages = serviceCaptchaImages - item.route
             if (page.hasCaptcha) loadServiceCaptcha(item)
+        } catch (error: CancellationException) {
+            val current = serviceState(item.route)
+            servicePages = servicePages + (item.route to current.copy(isLoading = false))
+            throw error
         } catch (error: Throwable) {
             if (consumeSessionExpiry(error)) return
             servicePages = servicePages + (item.route to (existing ?: ServicePageState()).copy(isLoading = false, error = readable(error)))
@@ -468,6 +548,8 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         try {
             val data = client.portalImage(url)
             serviceCaptchaImages = serviceCaptchaImages + (item.route to data)
+        } catch (error: CancellationException) {
+            throw error
         } catch (error: Throwable) {
             if (consumeSessionExpiry(error)) return
             val state = serviceState(item.route)
@@ -496,6 +578,9 @@ class AppModel(application: Application) : AndroidViewModel(application) {
                 values = initialValues(result),
                 resultNotice = result.notices.firstOrNull() ?: "The portal accepted the request.",
             ))
+        } catch (error: CancellationException) {
+            servicePages = servicePages + (item.route to state.copy(isSubmitting = false))
+            throw error
         } catch (error: Throwable) {
             if (consumeSessionExpiry(error)) return
             servicePages = servicePages + (item.route to state.copy(isSubmitting = false, error = readable(error)))
@@ -517,6 +602,8 @@ class AppModel(application: Application) : AndroidViewModel(application) {
             val sessions = client.attendanceSessions()
             availableSessions = sessions
             if (sessionName == null) sessionName = sessions.firstOrNull()
+        } catch (error: CancellationException) {
+            throw error
         } catch (_: Throwable) {
             // A session list is a convenience; failure must not hide attendance.
         }
@@ -532,7 +619,13 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         attendanceError = null
         try {
             if (availableSessions.isEmpty()) {
-                availableSessions = runCatching { client.attendanceSessions() }.getOrDefault(emptyList())
+                availableSessions = try {
+                    client.attendanceSessions()
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Throwable) {
+                    emptyList()
+                }
             }
             val target = session ?: sessionName ?: availableSessions.firstOrNull()
             val snapshot = client.attendance(target)
@@ -542,6 +635,8 @@ class AppModel(application: Application) : AndroidViewModel(application) {
                 sessionName?.let { availableSessions = listOf(it) }
             }
             cache.save(CACHE_ATTENDANCE, snapshot)
+        } catch (error: CancellationException) {
+            throw error
         } catch (error: Throwable) {
             if (!consumeSessionExpiry(error)) attendanceError = readable(error)
         } finally {
@@ -569,6 +664,8 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         isLoadingChallenge = true
         try {
             captchaChallenge = challengeFor(module)
+        } catch (error: CancellationException) {
+            throw error
         } catch (error: Throwable) {
             captchaSheetPresented = false
             if (consumeSessionExpiry(error)) return
@@ -613,6 +710,8 @@ class AppModel(application: Application) : AndroidViewModel(application) {
             captchaError = null
             captchaSheetPresented = false
             captchaModule = null
+        } catch (error: CancellationException) {
+            throw error
         } catch (error: Throwable) {
             if (consumeSessionExpiry(error)) {
                 captchaSheetPresented = false
@@ -634,6 +733,8 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         isLoadingChallenge = true
         try {
             captchaChallenge = challengeFor(module)
+        } catch (error: CancellationException) {
+            throw error
         } catch (error: Throwable) {
             if (consumeSessionExpiry(error)) {
                 captchaSheetPresented = false
@@ -679,6 +780,8 @@ class AppModel(application: Application) : AndroidViewModel(application) {
             val statement = client.feeStatement()
             fees = statement
             cache.save(CACHE_FEES, statement)
+        } catch (error: CancellationException) {
+            throw error
         } catch (error: Throwable) {
             if (!consumeSessionExpiry(error)) feesError = readable(error)
         } finally {
@@ -691,6 +794,8 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         receiptError = null
         return try {
             client.receiptDetail(receipt)
+        } catch (error: CancellationException) {
+            throw error
         } catch (error: Throwable) {
             if (!consumeSessionExpiry(error)) receiptError = readable(error)
             null
@@ -712,11 +817,114 @@ class AppModel(application: Application) : AndroidViewModel(application) {
             registration = snapshot
             cache.save(CACHE_REGISTRATION, snapshot)
             if (availableSessions.isEmpty()) availableSessions = listOf(snapshot.session)
+        } catch (error: CancellationException) {
+            throw error
         } catch (error: Throwable) {
             if (!consumeSessionExpiry(error)) registrationError = readable(error)
         } finally {
             isLoadingRegistration = false
         }
+    }
+
+    // MARK: - App updates
+
+    fun requestUpdateCheck(force: Boolean = false) {
+        if (updateCheckJob?.isActive == true) return
+        updateCheckJob = viewModelScope.launch { checkForUpdates(force) }
+    }
+
+    suspend fun checkForUpdates(force: Boolean = false) {
+        if (!force) {
+            val last = updatePreferences.lastCheckAt
+            if (last > 0 && System.currentTimeMillis() - last < UPDATE_CHECK_INTERVAL_MS) return
+        }
+        updateState = UpdateUiState.Checking
+        try {
+            val info = updateClient.fetchLatest()
+            updatePreferences.lastCheckAt = System.currentTimeMillis()
+            if (GitHubUpdateClient.isNewer(info.tagName, BuildConfig.VERSION_NAME)) {
+                updateState = UpdateUiState.Available(info)
+                updateDialogVisible = UpdatePreferences.shouldPrompt(
+                    tag = info.tagName,
+                    dismissedTag = updatePreferences.dismissedTag,
+                    neverShow = updatePreferences.neverShow,
+                    dismissedThisRun = updatePromptDismissedThisRun,
+                )
+            } else {
+                updateState = UpdateUiState.UpToDate(info.tagName)
+                updateDialogVisible = false
+            }
+        } catch (error: CancellationException) {
+            if (updateState is UpdateUiState.Checking) updateState = UpdateUiState.Idle
+            throw error
+        } catch (error: Throwable) {
+            updateDialogVisible = false
+            updateState = if (force) {
+                UpdateUiState.Error(readableUpdateError(error))
+            } else {
+                UpdateUiState.Idle
+            }
+        }
+    }
+
+    fun requestUpdateDownload(info: GitHubReleaseInfo) {
+        if (updateDownloadJob?.isActive == true) return
+        updateDownloadJob = viewModelScope.launch { downloadUpdate(info) }
+    }
+
+    suspend fun downloadUpdate(info: GitHubReleaseInfo) {
+        updateState = UpdateUiState.Downloading(info, null)
+        var lastPercent = -1
+        try {
+            val file = withContext(Dispatchers.IO) {
+                updateClient.downloadApk(getApplication(), info) { fraction ->
+                    val percent = fraction?.let { (it * 100).toInt() } ?: -1
+                    if (percent != lastPercent) {
+                        lastPercent = percent
+                        updateState = UpdateUiState.Downloading(info, fraction)
+                    }
+                }
+            }
+            updateState = UpdateUiState.ReadyToInstall(info, file)
+        } catch (error: CancellationException) {
+            updateState = UpdateUiState.Available(info)
+            throw error
+        } catch (error: Throwable) {
+            updateState = UpdateUiState.Error(readableUpdateError(error), info)
+        }
+    }
+
+    fun cancelUpdateDownload() {
+        updateDownloadJob?.cancel()
+    }
+
+    fun hideUpdateDialog() {
+        updatePromptDismissedThisRun = true
+        updateDialogVisible = false
+    }
+
+    fun dismissUpdateForVersion() {
+        currentUpdateInfo()?.let { updatePreferences.dismissedTag = it.tagName }
+        hideUpdateDialog()
+    }
+
+    fun neverShowUpdates() {
+        updatePreferences.neverShow = true
+        hideUpdateDialog()
+    }
+
+    private fun currentUpdateInfo(): GitHubReleaseInfo? = when (val state = updateState) {
+        is UpdateUiState.Available -> state.info
+        is UpdateUiState.Downloading -> state.info
+        is UpdateUiState.ReadyToInstall -> state.info
+        is UpdateUiState.Error -> state.info
+        else -> null
+    }
+
+    private fun readableUpdateError(error: Throwable): String = when (error) {
+        is UpdateException -> error.message ?: "Update check failed. Try again later."
+        is PortalError -> error.message ?: "Update check failed. Try again later."
+        else -> "Could not reach GitHub. Check your connection and try again."
     }
 
     // MARK: - Web bridge
@@ -842,6 +1050,7 @@ class AppModel(application: Application) : AndroidViewModel(application) {
     }
 
     private companion object {
+        const val UPDATE_CHECK_INTERVAL_MS = 12L * 60 * 60 * 1000
         const val CACHE_PROFILE = "profile"
         const val CACHE_ATTENDANCE = "attendance"
         const val CACHE_RESULTS = "results"

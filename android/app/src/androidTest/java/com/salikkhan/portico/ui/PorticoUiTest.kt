@@ -17,14 +17,19 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.salikkhan.portico.AppModel
 import com.salikkhan.portico.AppPhase
 import com.salikkhan.portico.data.CaptchaSubmission
+import com.salikkhan.portico.data.GitHubReleaseInfo
+import com.salikkhan.portico.data.UpdateAsset
+import com.salikkhan.portico.data.UpdateUiState
 import com.salikkhan.portico.data.PortalTable
 import com.salikkhan.portico.ui.components.CaptchaCodeField
 import com.salikkhan.portico.ui.components.PortalWebScreen
+import com.salikkhan.portico.ui.screens.UpdatesScreen
 import com.salikkhan.portico.ui.theme.PorticoTheme
 import java.io.File
 import org.junit.Assert.assertEquals
@@ -171,6 +176,46 @@ class PorticoUiTest {
         compose.onNodeWithText("Send to portal").assertExists()
         capture("14-native-confirm")
     }
+
+    @Test
+    fun updateDialogOffersNowLaterChoicesAndSuppresses() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        context.getSharedPreferences("portico.updates", android.content.Context.MODE_PRIVATE)
+            .edit().clear().commit()
+        model.updateState = UpdateUiState.Available(fakeUpdate())
+        model.updateDialogVisible = true
+        compose.setContent {
+            PorticoTheme { PorticoApp(model, autoStart = false) }
+        }
+        compose.onNodeWithText("Update available").assertExists()
+        compose.onNodeWithText("Update now").assertExists()
+        compose.onNodeWithText("Never show").assertExists()
+        capture("15-update-dialog")
+
+        compose.onNodeWithText("Don't show for this version again").performClick()
+        compose.onNodeWithText("Update available").assertDoesNotExist()
+    }
+
+    @Test
+    fun updatesPageShowsChangelogAndDownload() {
+        model.updateState = UpdateUiState.Available(fakeUpdate())
+        compose.setContent {
+            PorticoTheme { UpdatesScreen(model = model, onBack = {}) }
+        }
+        compose.onNodeWithText("What's new").assertExists()
+        compose.onNodeWithText("Faster startup", substring = true).assertExists()
+        compose.onNodeWithText("Download update").assertExists()
+        capture("16-updates")
+    }
+
+    private fun fakeUpdate(): GitHubReleaseInfo = GitHubReleaseInfo(
+        tagName = "v99.0.0",
+        name = "Portico 99.0.0",
+        body = "# Highlights\n\n- Faster startup\n- Clearer attendance",
+        publishedAt = "2026-12-01T00:00:00Z",
+        htmlUrl = "https://github.com/0xSalik/portico/releases/tag/v99.0.0",
+        apkAsset = UpdateAsset("Portico-99.0.0-android.apk", "https://example.com/app.apk", 12345),
+    )
 
     @Test
     fun destructiveServicesAlwaysOpenTheOfficialPage() {

@@ -128,7 +128,11 @@ public struct CookieJar: Codable, Sendable, Equatable {
     }
 
     public mutating func importCookies(_ incoming: [StoredCookie], now: Date = .now) {
-        for cookie in incoming where !cookie.isExpired(now: now) {
+        for incomingCookie in incoming {
+            let cookie = incomingCookie.isSessionCookie
+                ? StoredCookie(name: incomingCookie.name, value: incomingCookie.value, domain: incomingCookie.domain, path: incomingCookie.path, expiresAt: nil, isSecure: incomingCookie.isSecure, isHTTPOnly: incomingCookie.isHTTPOnly, sameSite: incomingCookie.sameSite, createdAt: incomingCookie.createdAt, isSessionCookie: true)
+                : incomingCookie
+            if cookie.isExpired(now: now) { continue }
             cookies.removeAll { $0.identity == cookie.identity }
             cookies.append(cookie)
         }
@@ -198,10 +202,9 @@ public struct CookieJar: Codable, Sendable, Equatable {
             expires = now.addingTimeInterval(maxAge)
         }
 
+        // Session cookies stay until the portal rejects them. The server owns
+        // real session expiry; a client-side timer only logged students out.
         let isSession = expires == nil
-        if isSession {
-            expires = now.addingTimeInterval(syntheticLifetime)
-        }
 
         return StoredCookie(
             name: name,

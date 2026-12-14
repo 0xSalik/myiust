@@ -161,7 +161,7 @@ final class ParserTests: XCTestCase {
         XCTAssertEqual(jar.cookies.count, 2)
         XCTAssertEqual(jar.cookieHeader(for: url), "ASP.NET_SessionId=abc123; __AntiXsrfToken=xyz")
         XCTAssertTrue(jar.cookies.allSatisfy(\.isSessionCookie))
-        XCTAssertNotNil(jar.cookie(named: "ASP.NET_SessionId")?.expiresAt)
+        XCTAssertNil(jar.cookie(named: "ASP.NET_SessionId")?.expiresAt)
 
         let split = PortalSession.splitSetCookieHeader(
             "a=1; expires=Wed, 21 Oct 2015 07:28:00 GMT, b=2; path=/"
