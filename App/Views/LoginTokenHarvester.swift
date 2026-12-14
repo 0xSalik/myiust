@@ -8,19 +8,23 @@ import PortalKit
 /// The portal page runs Google's script on load, which fills the hidden
 /// `g-recaptcha-response` field. A plain HTTP sign-in cannot run that
 /// script and the portal turns the empty field away. This harvester loads
-/// the official login page once in a hidden web view, seeded with the
+/// the official login page in a full-window web view, seeded with the
 /// native session cookies, and reads only the field the page's own script
 /// filled. It never fills or submits the portal form, and it never sees
 /// the registration number, password, or image code typed in the app.
 ///
-/// The harvester creates its own 1x1 web view (added to the key window
-/// only while a fetch runs) because the configuration must carry a
-/// content rule list before the web view exists: the rule blocks image
-/// loads whose URL contains "capcha". The navigation policy delegate
-/// cannot do that job. It governs frame navigations, and an `<img>` load
-/// is a subresource request that never reaches it. Letting the hidden
-/// page fetch the captcha image would ask the server for a new code,
-/// replacing the one already shown to the person in the app.
+/// The harvester creates a fresh web view for each fetch because the
+/// configuration must carry a content rule list before the web view
+/// exists: the rule blocks image loads whose URL contains "capcha".
+/// The navigation policy delegate cannot do that job. It governs frame
+/// navigations, and an `<img>` load is a subresource request that never
+/// reaches it. Letting the page fetch the captcha image would ask the
+/// server for a new code, replacing the one already shown to the person
+/// in the app. A full-size visible web view also matches the portal
+/// sign-in page conditions; a 1-point hidden web view scored poorly in
+/// simulator testing and its token was turned away. The web view stays
+/// on screen only for the second or so the check takes, behind a
+/// caption bar, and is removed as soon as the token is captured.
 ///
 /// Returns the token, an empty string when the page has no such field,
 /// or nil when the check did not finish in time. The token is returned
@@ -28,6 +32,7 @@ import PortalKit
 @MainActor
 final class LoginTokenHarvester: NSObject, WKNavigationDelegate {
     private var webView: WKWebView?
+    private var captionView: UIView?
     private var continuation: CheckedContinuation<String?, Never>?
     private var pollTask: Task<Void, Never>?
     private var timeoutTask: Task<Void, Never>?
@@ -71,38 +76,66 @@ final class LoginTokenHarvester: NSObject, WKNavigationDelegate {
         }
     }
 
-    /// Removes the hidden web view. Call when the login screen goes away.
+    /// Removes the harvest web view. Call when the login screen goes away.
     func destroy() {
         pollTask?.cancel()
         timeoutTask?.cancel()
         continuation = nil
+        tearDownViews()
+    }
+
+    private func tearDownViews() {
         webView?.stopLoading()
         webView?.removeFromSuperview()
         webView = nil
+        captionView?.removeFromSuperview()
+        captionView = nil
     }
 
     private func ensureWebView() async -> WKWebView? {
-        if let webView { return webView }
-        // Wait briefly for the content rule list; creating the web view
-        // without it would lose the captcha-image block for its lifetime.
+        // A fresh web view per fetch: no state is carried between
+        // attempts, and the content rule list is in place before the
+        // first load. Without the rule the page could fetch a new
+        // captcha image and invalidate the typed code, so refuse to
+        // load anything until the rule exists.
         let rules = await withTimeout(seconds: 5) { await self.ruleListTask.value }
-        guard let window = Self.keyWindow() else { return nil }
+        guard let rules, let rule = rules, let window = Self.keyWindow() else { return nil }
 
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .default()
         configuration.defaultWebpagePreferences.allowsContentJavaScript = true
         configuration.defaultWebpagePreferences.preferredContentMode = .desktop
-        if let rules, let rule = rules {
-            configuration.userContentController.add(rule)
-        }
+        configuration.userContentController.add(rule)
 
-        let view = WKWebView(frame: CGRect(x: 0, y: 0, width: 1, height: 1), configuration: configuration)
+        let view = WKWebView(frame: window.bounds, configuration: configuration)
         view.customUserAgent = PortalSession.userAgent
         view.navigationDelegate = self
         view.isUserInteractionEnabled = false
         view.accessibilityElementsHidden = true
         window.addSubview(view)
         webView = view
+
+        let bar = UIView(frame: CGRect(
+            x: 0,
+            y: window.bounds.height - 96,
+            width: window.bounds.width,
+            height: 96
+        ))
+        bar.backgroundColor = .systemBackground.withAlphaComponent(0.92)
+        bar.isUserInteractionEnabled = false
+        let label = UILabel()
+        label.text = "Running the portal browser check…"
+        label.font = .preferredFont(forTextStyle: .body)
+        label.textColor = .label
+        label.textAlignment = .center
+        label.translatesAutoresizingMaskIntoConstraints = false
+        bar.addSubview(label)
+        NSLayoutConstraint.activate([
+            label.centerXAnchor.constraint(equalTo: bar.centerXAnchor),
+            label.centerYAnchor.constraint(equalTo: bar.centerYAnchor)
+        ])
+        window.addSubview(bar)
+        captionView = bar
         return view
     }
 
@@ -137,9 +170,9 @@ final class LoginTokenHarvester: NSObject, WKNavigationDelegate {
         guard let continuation else { return }
         self.continuation = nil
         continuation.resume(returning: token)
-        // Leave no live portal page behind; the token is single-use.
-        webView?.stopLoading()
-        webView?.load(URLRequest(url: URL(string: "about:blank")!))
+        // Leave no live portal page behind; the token is single-use and
+        // the next fetch builds a brand-new web view.
+        tearDownViews()
     }
 
     private func startPolling() {

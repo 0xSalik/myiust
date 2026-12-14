@@ -195,17 +195,6 @@ final class AppModel {
     /// check could not finish. The token is never stored.
     @ObservationIgnored var loginBrowserTokenProvider: (@MainActor () async -> String?)?
 
-    /// Token harvested while the login challenge loads, and when it was
-    /// harvested. Kept in memory only, cleared after one sign-in attempt.
-    @ObservationIgnored private var loginBrowserToken: String?
-    @ObservationIgnored private var loginBrowserTokenAt: Date?
-
-    /// Google tokens live about two minutes. Harvesting at challenge load
-    /// plus this freshness window keeps sign-in posts inside that life
-    /// without loading the portal page again between the code image being
-    /// shown and the post going out.
-    private static let browserTokenFreshInterval: TimeInterval = 90
-
     @ObservationIgnored private let defaults = UserDefaults.standard
     @ObservationIgnored private var cache: SnapshotCache?
     @ObservationIgnored private var didStart = false
@@ -343,18 +332,6 @@ final class AppModel {
         #endif
         isLoadingChallenge = true
         defer { isLoadingChallenge = false }
-        loginBrowserToken = nil
-        loginBrowserTokenAt = nil
-        // Run the portal's invisible browser check BEFORE fetching the
-        // challenge. Loading the login page (and any image it references)
-        // can make the server replace the expected image code, so the
-        // image fetched for display afterwards must be the last one.
-        // The harvested token then rides along with the sign-in post.
-        if !client.isDemo, let provider = loginBrowserTokenProvider,
-           let token = await provider() {
-            loginBrowserToken = token
-            loginBrowserTokenAt = .now
-        }
         do {
             loginChallenge = try await client.loginChallenge()
             loginChallengeGeneration += 1
@@ -394,37 +371,24 @@ final class AppModel {
         defer { isLoadingLogin = false }
 
         // The portal page generates its invisible Google token with its own
-        // script, harvested while the challenge loaded. A plain HTTP post
-        // sends that field empty and the portal turns the sign-in away
-        // without blaming the image code. Reuse the harvested token while
-        // it is fresh so nothing loads the portal page between the code
-        // image being shown and this post. If it has gone stale, harvest
-        // a fresh one now; the harvest web view blocks captcha image
-        // loads, so the entered code stays the expected one. If the
-        // check cannot finish, stop before posting: the code has not
-        // been consumed and can be retried as it stands.
+        // script. A plain HTTP post sends that field empty and the portal
+        // turns the sign-in away without blaming the image code, so the
+        // bundled web view runs the page script right now, in a full-size
+        // visible web view like the portal sign-in page itself. Its
+        // content rules block captcha image loads, so loading the page
+        // cannot replace the code already shown and typed. Harvesting
+        // fresh at tap time also avoids the two-minute token life and
+        // any reuse of a web view across attempts. If the check cannot
+        // finish, stop before posting: the code has not been consumed
+        // and can be retried as it stands.
         var browserToken: String?
         if challenge.hasBrowserVerification, !client.isDemo {
-            let fresh = loginBrowserTokenAt.map {
-                Date().timeIntervalSince($0) < Self.browserTokenFreshInterval
-            } ?? false
-            if fresh {
-                browserToken = loginBrowserToken?.isEmpty == false ? loginBrowserToken : nil
-            } else if let provider = loginBrowserTokenProvider {
-                guard let token = await provider() else {
-                    loginError = PortalError.browserVerificationRequired.errorDescription
-                    return false
-                }
-                browserToken = token.isEmpty ? nil : token
-                loginBrowserToken = token
-                loginBrowserTokenAt = .now
-            } else {
+            guard let provider = loginBrowserTokenProvider,
+                  let token = await provider() else {
                 loginError = PortalError.browserVerificationRequired.errorDescription
                 return false
             }
-            // Single-use: never reuse a token across attempts.
-            loginBrowserToken = nil
-            loginBrowserTokenAt = nil
+            browserToken = token.isEmpty ? nil : token
         }
 
         do {

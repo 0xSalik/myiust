@@ -144,8 +144,8 @@ struct LoginView: View {
                     .foregroundStyle(.secondary)
             }
         }
-        // The harvester attaches its own hidden web view to the window
-        // while it runs the portal page's invisible Google check. It only
+        // At sign-in the harvester briefly shows its own full-window web
+        // view running the portal page's invisible Google check. It only
         // supplies the generated token; credentials and the image code
         // stay in the native fields above.
         .onDisappear { tokenHarvester.destroy() }
