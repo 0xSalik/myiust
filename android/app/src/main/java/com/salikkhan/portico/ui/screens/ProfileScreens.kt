@@ -46,7 +46,7 @@ import com.salikkhan.portico.ui.components.EmptyState
 import com.salikkhan.portico.ui.components.ErrorCard
 import com.salikkhan.portico.ui.components.ErrorState
 import com.salikkhan.portico.ui.components.LoadingState
-import com.salikkhan.portico.ui.components.PorticoTopBar
+import com.salikkhan.portico.ui.components.MyIUSTTopBar
 import com.salikkhan.portico.ui.components.RefreshAction
 import com.salikkhan.portico.ui.components.StageButton
 import com.salikkhan.portico.ui.components.StageCard
@@ -73,7 +73,7 @@ fun FeesScreen(model: AppModel, onOpenReceipt: (String) -> Unit, onBack: (() -> 
     val fees = model.fees
 
     Column {
-        PorticoTopBar(
+        MyIUSTTopBar(
             title = "Fees",
             onBack = onBack,
             actions = {
@@ -158,7 +158,7 @@ fun ReceiptDetailScreen(model: AppModel, receiptNumber: String, onBack: () -> Un
     }
 
     Column {
-        PorticoTopBar(title = "Receipt $receiptNumber", onBack = onBack)
+        MyIUSTTopBar(title = "Receipt $receiptNumber", onBack = onBack)
         when {
             loading -> LoadingState("Asking the portal to print this receipt…")
             detail == null -> ErrorState(
@@ -253,7 +253,7 @@ fun RegistrationScreen(model: AppModel, onBack: () -> Unit) {
     val registration = model.registration
 
     Column {
-        PorticoTopBar(
+        MyIUSTTopBar(
             title = "Registered courses",
             subtitle = registration?.session,
             onBack = onBack,
@@ -338,7 +338,7 @@ fun ProfileScreen(
         runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri.toUri())) }
     }
     Column {
-        PorticoTopBar(
+        MyIUSTTopBar(
             title = "Profile",
             actions = {
                 IconButton(onClick = onOpenSettings) {
@@ -499,7 +499,7 @@ fun SettingsScreen(model: AppModel, onBack: () -> Unit, onOpenUpdates: () -> Uni
     var confirmSignOut by remember { mutableStateOf(false) }
 
     Column {
-        PorticoTopBar(title = "Settings", onBack = onBack)
+        MyIUSTTopBar(title = "Settings", onBack = onBack)
         StageScreen {
             item {
                 StageSection(title = "This device") {
@@ -521,7 +521,7 @@ fun SettingsScreen(model: AppModel, onBack: () -> Unit, onOpenUpdates: () -> Uni
                     Column {
                         StageRow(
                             title = "Captchas stay human",
-                            subtitle = "Portico shows the portal image untouched and never reads or solves it.",
+                            subtitle = "MyIUST shows the portal image untouched and never reads or solves it.",
                             leading = { StageIconTile(Icons.Filled.Info) },
                         )
                         StageDivider()
@@ -544,9 +544,9 @@ fun SettingsScreen(model: AppModel, onBack: () -> Unit, onOpenUpdates: () -> Uni
                             title = "App updates",
                             subtitle = when (val updateState = model.updateState) {
                                 is com.salikkhan.portico.data.UpdateUiState.Available ->
-                                    "Portico ${updateState.info.versionName} is available"
+                                    "MyIUST ${updateState.info.versionName} is available"
                                 is com.salikkhan.portico.data.UpdateUiState.ReadyToInstall ->
-                                    "Portico ${updateState.info.versionName} is downloaded"
+                                    "MyIUST ${updateState.info.versionName} is downloaded"
                                 is com.salikkhan.portico.data.UpdateUiState.Downloading -> "Downloading an update"
                                 is com.salikkhan.portico.data.UpdateUiState.Checking -> "Checking GitHub…"
                                 is com.salikkhan.portico.data.UpdateUiState.UpToDate -> "You are up to date"

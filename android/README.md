@@ -1,4 +1,4 @@
-# Portico for Android
+# MyIUST for Android
 
 Native Kotlin/Jetpack Compose client for the IUST student portal. It mirrors the
 iOS app feature for feature: every portal service is rendered natively, the
@@ -38,40 +38,37 @@ The project uses the Gradle wrapper (9.8.2), AGP 9.3.3 with built-in Kotlin,
 and the Compose BOM pinned in `app/build.gradle.kts`. The application id,
 `com.salikkhan.portico`, matches the iOS bundle identifier.
 
-## Install the signed beta
+## Install the signed release
 
-A signed, installable beta APK is published with the
-[`beta-0.0.2-android` release](https://github.com/0xSalik/portico/releases/tag/beta-0.0.2-android)
-and is also attached to the [1.0.0 release](https://github.com/0xSalik/portico/releases/tag/v1.0.0).
-If the repository is private, sign in to GitHub with an account that has access before
-downloading.
+The signed APK is attached to the [latest GitHub release](https://github.com/0xSalik/myiust/releases/latest).
 
-1. Download `Portico-0.0.2-beta-android.apk` from the release assets.
-2. Uninstall any older Portico build first. This beta uses a new signing key, so Android
-   rejects an in-place update with a different signature.
+1. Download `MyIUST-1.1.2-android.apk` from the release assets.
+2. Uninstall any older build signed with a different key first. Android rejects an
+   in-place update with a different signature.
 3. Open the APK. Allow the browser or file manager to install unknown apps if prompted.
 4. Tap **Install**. If Play Protect warns about an app from outside the Play Store, choose
    **Install anyway** only after verifying the download and its SHA-256.
-5. Open Portico. The first cold launch may take a few seconds.
+5. Open MyIUST. The first cold launch may take a few seconds.
 
-Android 8.0 (API 26) or newer is required.
+Android 8.0 (API 26) or newer is required. From 1.1.1, the app can also check GitHub
+releases itself and install updates in place. See the App updates section below.
 
 ```sh
 # Developer install; use the downloaded filename.
-adb install Portico-0.0.2-beta-android.apk
+adb install MyIUST-1.1.2-android.apk
 
 # If the signature differs from an older install, remove the old build first.
 # This deletes its app data.
 adb uninstall com.salikkhan.portico
-adb install Portico-0.0.2-beta-android.apk
+adb install MyIUST-1.1.2-android.apk
 ```
 
 Release asset verification:
 
-- APK SHA-256: `c6ed2bd7e0952645b288b5c5bc461ecca7f1e3f895d81fef6ae3f75ea59fbd9b`
+- Verify the APK with its attached `.sha256` file.
 - Signing certificate SHA-256: `9cf092e6689d260126170f6b57d60f8f06add36101b5eef69f9f75cff0f7cf9e`
 - Package: `com.salikkhan.portico`
-- Version: 1.1.0 (versionCode 2)
+- Version: 1.1.2 (versionCode 4)
 
 ## What is native
 
@@ -116,18 +113,18 @@ logs.
 
 ## App updates
 
-From version 1.1.1, Portico checks the latest full GitHub release at launch. It compares
+From version 1.1.1, MyIUST checks the latest full GitHub release at launch. It compares
 the release tag with the installed version and shows at most one prompt per launch.
 
 - **Update now** opens the Downloads page flow: the release APK is downloaded in the app,
-  checked against the release `.sha256` asset, verified as a Portico package, and handed
+  checked against the release `.sha256` asset, verified as a MyIUST package, and handed
   to Android's installer.
 - **Don't show for this version again** stores that release tag and stays quiet for it.
   Newer releases still prompt.
 - **Never show** turns update prompts off for good. Manual checks still work.
 - **Settings > App updates** always shows the installed version, the newest release, the
   changelog, download progress, and an install button. The first install needs Android's
-  permission to install updates from Portico.
+  permission to install updates from MyIUST.
 
 Checks are throttled to once every 12 hours, except manual checks. Drafts and prereleases
 never prompt. The iOS build keeps the manual install guide flow because an unsigned IPA
@@ -149,7 +146,7 @@ cannot install itself.
 - Signing out wipes native cookies, WebView cookies/storage, cached snapshots,
   and saved credentials.
 - `android:allowBackup="false"` and HTTPS-only traffic are configured.
-- No analytics or Portico server is involved.
+- No analytics or MyIUST server is involved.
 
 ## Verification
 
@@ -163,7 +160,7 @@ Validated on **2026-11-23** with Android Studio's JBR 25 on the
 | Compose UI tests | `:app:connectedDebugAndroidTest` — 10 tests, 0 failures |
 | Lint | `:app:lintDebug` — 0 errors, 5 warnings (4 dependency-update notices, 1 adaptive-icon folder notice) |
 | Runtime | Debug APK installs and launches; live login captcha renders; WebView fallback renders the official login page |
-| Signed beta APK | `apksigner verify` passes; downloaded release asset installs and launches on API 37 (versionCode 2, versionName 1.1.0) |
+| Signed release APK | `apksigner verify` passes; downloaded release asset installs and launches on API 37 (versionCode 4, versionName 1.1.2) |
 | Release fixture scan | No `Preview Student`, `PREVIEW-`, `preview-screens`, `PorticoUiTest`, or `PreviewFixtures` strings in the release APK |
 
 The unit tests use fully synthetic HTML defined in the test source and
@@ -204,9 +201,9 @@ signing identity:
 apksigner sign \
   --ks /path/to/portico-release.jks \
   --ks-key-alias portico \
-  --out Portico-0.0.2-beta-android.apk \
+  --out MyIUST-1.1.2-android.apk \
   app/build/outputs/apk/release/app-release-unsigned.apk
-apksigner verify --print-certs Portico-0.0.2-beta-android.apk
+apksigner verify --print-certs MyIUST-1.1.2-android.apk
 ```
 
 The beta APK is not a Play Store package and does not auto-update. Android has no demo

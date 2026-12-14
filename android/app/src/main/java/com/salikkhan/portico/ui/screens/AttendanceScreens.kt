@@ -32,7 +32,7 @@ import com.salikkhan.portico.data.Course
 import com.salikkhan.portico.ui.components.ErrorCard
 import com.salikkhan.portico.ui.components.ErrorState
 import com.salikkhan.portico.ui.components.LoadingState
-import com.salikkhan.portico.ui.components.PorticoTopBar
+import com.salikkhan.portico.ui.components.MyIUSTTopBar
 import com.salikkhan.portico.ui.components.RefreshAction
 import com.salikkhan.portico.ui.components.StageCard
 import com.salikkhan.portico.ui.components.StageDivider
@@ -59,7 +59,7 @@ fun AttendanceScreen(
     LaunchedEffect(Unit) { model.loadAttendanceIfNeeded() }
 
     Column {
-        PorticoTopBar(
+        MyIUSTTopBar(
             title = "Attendance",
             subtitle = model.sessionName,
             actions = {
@@ -209,7 +209,7 @@ fun AttendanceDetailScreen(
     LaunchedEffect(Unit) { model.loadAttendanceMonthsIfNeeded() }
 
     Column {
-        PorticoTopBar(title = course?.courseName ?: "Course", onBack = onBack)
+        MyIUSTTopBar(title = course?.courseName ?: "Course", onBack = onBack)
         if (course == null) {
             ErrorState("This course is not in the loaded term.", title = "Course unavailable")
             return@Column
@@ -352,7 +352,7 @@ fun AttendanceDailyScreen(
     val daily = option?.let { model.dailyAttendance[dailyKey(courseId, it.label)] }
 
     Column {
-        PorticoTopBar(
+        MyIUSTTopBar(
             title = option?.label ?: monthShort,
             subtitle = course?.courseName,
             onBack = onBack,
@@ -465,7 +465,7 @@ fun AttendanceDailyScreen(
 
             item {
                 Text(
-                    "Attendance is read-only in Portico. The portal is authoritative.",
+                    "Attendance is read-only in MyIUST. The portal is authoritative.",
                     style = Stage.type.caption,
                     color = Stage.colors.textFaint,
                     modifier = Modifier.padding(horizontal = Stage.space.md),

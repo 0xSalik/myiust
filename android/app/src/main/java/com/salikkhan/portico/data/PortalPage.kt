@@ -15,7 +15,7 @@ enum class ServiceBehavior {
     /** A generic native form, submitted only after an explicit confirmation. */
     NativeForm,
 
-    /** The official page, for destructive services Portico never submits. */
+    /** The official page, for destructive services MyIUST never submits. */
     WebPage,
 
     /** A link that leaves the app. */

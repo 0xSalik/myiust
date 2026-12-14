@@ -3,7 +3,7 @@
 Status: **current feature map**.
 Target: `https://studentservice.iust.ac.in/`
 Observation date: 2026-11-03, re-checked page by page on 2026-11-23
-This map describes the portal routes and page structures Portico supports.
+This map describes the portal routes and page structures MyIUST supports.
 No credentials, cookies, tokens, captcha images, or personal data are recorded here.
 
 Legend: **Supported** = implemented and covered by synthetic tests. **Fallback** = the
@@ -30,7 +30,7 @@ official portal page is used.
 ### User-agent gate
 
 The IIS front end rejects unknown user agents before the application sees the request.
-Requests with curl’s default UA received `403 - Forbidden`. Portico uses one desktop Chrome
+Requests with curl’s default UA received `403 - Forbidden`. MyIUST uses one desktop Chrome
 identifier for both native HTTP and the fallback WKWebView:
 
 ```text
@@ -71,7 +71,7 @@ with action `submit`. The form also has a normal image captcha.
 ### Result handling
 
 - Successful sign-in should redirect away from `/Account/Login` and set auth cookies.
-- A response that still contains the login form is classified as a failed sign-in. Portico
+- A response that still contains the login form is classified as a failed sign-in. MyIUST
   inspects validation messages for locked/disabled, captcha, explicit reCAPTCHA/robot text,
   and generic credential errors. A form with no explicit message is reported as browser
   verification when the reCAPTCHA field is present, rather than blaming the image code.
@@ -84,7 +84,7 @@ with action `submit`. The form also has a normal image captcha.
 
 ### SPA/anti-bot note
 
-The invisible reCAPTCHA v3 is the main compatibility risk for a native login. Portico does
+The invisible reCAPTCHA v3 is the main compatibility risk for a native login. MyIUST does
 not attempt to solve, spoof, or bypass it. The official web fallback is the guaranteed
 sign-in path.
 
@@ -104,13 +104,13 @@ sign-in path.
   GET it can return 403.
 
 Two consecutive fetches with the same cookie jar returned different image bytes. The code
-is treated as single-use by Portico: a failed attempt always fetches a new page and image.
+is treated as single-use by MyIUST: a failed attempt always fetches a new page and image.
 
 ### Module captchas
 
 Awards, Results, and Courses for Exam use their own WebForms captcha pages. The page has an
 image, a captcha text input (`...Capcha`), a submit control, and the usual viewstate.
-Portico forwards the image untouched and posts the human-entered code with the captured
+MyIUST forwards the image untouched and posts the human-entered code with the captured
 page state. No image processing is performed.
 
 Captcha text is entered through a custom ASCII keypad field. The device keyboard language,
@@ -137,9 +137,9 @@ paste and physical keyboard input still work. The field never stores the code.
 
 ### Authenticated cookies observed
 
-After a human sign-in, Portico observed `.ASPXAUTH` and `.AspNet.ApplicationCookie` plus
+After a human sign-in, MyIUST observed `.ASPXAUTH` and `.AspNet.ApplicationCookie` plus
 infrastructure cookies. Values are intentionally not recorded. The two auth cookies may
-reflect the hybrid WebForms/MVC plumbing; Portico relies on `CookieJar.hasAuthCookie` and
+reflect the hybrid WebForms/MVC plumbing; MyIUST relies on `CookieJar.hasAuthCookie` and
 actual endpoint access, not a single hard-coded cookie name.
 
 ### Restore and expiry
@@ -148,13 +148,13 @@ actual endpoint access, not a single hard-coded cookie name.
 - An anonymous request redirects to `/Account/Login?ReturnUrl=...`.
 - `ResponseClassifier` also detects HTTP-200 login pages, AJAX `pageRedirect` responses,
   and 401/403 login bodies as expired sessions.
-- On expiry, Portico clears in-memory session data, shows one calm “Session ended” message,
+- On expiry, MyIUST clears in-memory session data, shows one calm “Session ended” message,
   and returns to sign-in. It never retries a write.
 
 ### Logout
 
 `/Account/Logout` was not a valid route (404). The authenticated Dashboard contains a
-“Log off” anchor using `__doPostBack(...)`. Portico extracts that event target, posts it with
+“Log off” anchor using `__doPostBack(...)`. MyIUST extracts that event target, posts it with
 the page state, and always wipes the local Keychain session even if the portal is gone.
 
 ---
@@ -221,7 +221,7 @@ the parsed fields.
   `#cphMain_lblProgramme`, `#cphMain_lblCrsBatch`, `#cphMain_lblRollNo`.
 - `#cphMain_grdCoursesList` — registered course table.
 
-Portico posts back the selected session (`PostBack` with the session select as
+MyIUST posts back the selected session (`PostBack` with the session select as
 `__EVENTTARGET`) and parses the refreshed course table. The parser tolerates column-name
 variations.
 
@@ -236,7 +236,7 @@ variations.
 - `#cphMain_hfSession`, `#cphMain_hfSection` — hidden session/section hints.
 - A submit control whose id contains `btnGetDetails`.
 
-Portico:
+MyIUST:
 1. Reads sessions, selected session, courses, and required percentage.
 2. Switches sessions if asked.
 3. For each course, sends a WebForms postback selecting the course, checking all month
@@ -276,14 +276,14 @@ The daily page answers with `table#cphMain_grdList`:
 The page also carries `cphMain_hfSession`, `cphMain_hfCrsId`, `cphMain_hfSection`, and
 `cphMain_hfForTheMonth`, plus a `Back` submit control.
 
-Portico repeats the monthly request with exactly one month checked, follows the daily
+MyIUST repeats the monthly request with exactly one month checked, follows the daily
 link from that response, and parses the grid into a date list with the portal's own
 total. The older “Daily Attendance” menu link that returned `/ErrorPage?type=error`
 (“Server Busy”) is a different route and is not used.
 
 ### 6.5 Navigation menu
 
-Every authenticated page carries the portal's navigation menu. Portico reads it and
+Every authenticated page carries the portal's navigation menu. MyIUST reads it and
 matches it against the service catalog, so the app uses the portal's real links,
 including their query strings (`RegistrationForm?NotId=39&Session=AUTUMN-2021`).
 
@@ -298,7 +298,7 @@ Supported menu structure:
 | Feedback | FeedBack, Grievances (Compose Grievance, Grievance Redressal) |
 | Account | Change Password, Log off (not a service) |
 
-The last menu is labelled with the student's registration number. Portico replaces that
+The last menu is labelled with the student's registration number. MyIUST replaces that
 label with “Account” so a personal identifier is never shown as a group name.
 
 ### 6.6 Generic native pages
@@ -324,12 +324,12 @@ page contains semester accordion tables:
   `div.accordian-body table`.
 - Live course rows have seven cells: S.No, Course Id, Course Code, Course Name, Credits,
   Grade, Marks. Some older pages omit the Course Id cell and use six cells.
-- Course fields: id/code, title, credits, grade, marks, and grade components. Portico maps
+- Course fields: id/code, title, credits, grade, marks, and grade components. MyIUST maps
   columns by header name and shifts for the legacy six-cell shape, so credits are never
   read from the course-name column.
   calculated CGPA uses those real credits and grade points.
 
-The portal publishes **SGPA only**. Portico calculates a credit-weighted CGPA from course
+The portal publishes **SGPA only**. MyIUST calculates a credit-weighted CGPA from course
 credits and the standard 10-point letter scale, and labels it “Calculated CGPA” in the UI.
 The official portal remains authoritative.
 
@@ -342,7 +342,7 @@ The official portal remains authoritative.
 - A submit button whose id contains `btnget`.
 - A postback that leads to a captcha form (captcha input id contains `Capcha`).
 
-Portico selects the semester, posts the prefilled values and submit control, then forwards
+MyIUST selects the semester, posts the prefilled values and submit control, then forwards
 the resulting captcha image. The response tables are parsed generically.
 
 **Status:** the native flow
@@ -351,7 +351,7 @@ authenticated session. The official page is available as fallback.
 
 ### 6.9 Courses for Exam
 
-`GET /Services/CoursesForExam` exposes `select#cphMain_ddlSession`. Portico posts the chosen
+`GET /Services/CoursesForExam` exposes `select#cphMain_ddlSession`. MyIUST posts the chosen
 session, then forwards the captcha form for the resulting page. The response is parsed as
 generic portal tables. **Live status is unverified**, same caveat as Awards.
 
@@ -366,12 +366,12 @@ Receipts:
 - `/Services/PaymentReceipt` contains `#cphMain_grdPayment`.
 - Columns include receipt number, type of fee, amount, dated, status, and a per-row
   “Print” submit input whose name contains `print`.
-- Portico posts that input with the page state and parses the printed receipt’s label/value
+- MyIUST posts that input with the page state and parses the printed receipt’s label/value
   table (receipt number, registration, name, parentage, batch, programme, contact, dated,
   deposited amount/date, transaction number, bank reference, payment mode/status, account
   number).
 
-Only read-only receipt rendering is implemented. Portico does not initiate payments or
+Only read-only receipt rendering is implemented. MyIUST does not initiate payments or
 submit fee forms.
 
 ---
@@ -388,7 +388,7 @@ The block is not per page: while it stands, the whole portal (including a normal
 browser on the same connection) is unavailable until the printed moment. It was
 observed after roughly fifty reads inside a minute.
 
-Portico therefore:
+MyIUST therefore:
 
 - paces portal requests at least 1.2 s apart, and never more than 24 in a rolling
   minute, whatever the app is asked to do;
@@ -432,7 +432,7 @@ What must be kept, and was previously missed:
 ## 6.13 Services that are not enabled for every student
 
 `/Services/RS_ResearchDefault` (and `.aspx`) redirects to `/Services/Dashboard`
-for a taught-course student. Portico treats a redirect to a different service as
+for a taught-course student. MyIUST treats a redirect to a different service as
 "not available for your account" rather than showing the home page under the
 service's own name.
 
@@ -445,7 +445,7 @@ Supported patterns used by the implementation:
 - `__doPostBack(target, argument)` sets `__EVENTTARGET`/`__EVENTARGUMENT`; selects and
   buttons may post their own names/values.
 - Some pages use UpdatePanel partial responses with pipe-delimited `AjaxDelta` payloads.
-- Validation is ASP.NET client/server validation; Portico avoids bypassing it and instead
+- Validation is ASP.NET client/server validation; MyIUST avoids bypassing it and instead
   posts the captured page state.
 - Some pages contain duplicate or layout tables; parsers use direct rows/headers and keep
   the richest result set.
@@ -457,13 +457,13 @@ fees, and captcha flows.
 
 ## 8. Fallback and write-form policy
 
-Portico renders every service natively. A form is filled in the app and posted with the
+MyIUST renders every service natively. A form is filled in the app and posted with the
 portal's own hidden state, but only after an explicit confirmation that lists the values
 that will be sent. The fallback browser is used for:
 
 1. The portal sign-in page, when a native sign-in is not possible.
 2. The destructive services, Cancel Bus and Cancel Hostel, which open the official page
-   with an extra warning and are never submitted by Portico.
+   with an extra warning and are never submitted by MyIUST.
 
 The fallback:
 
@@ -471,7 +471,7 @@ The fallback:
 2. Imports cookies only; it never injects JavaScript or triggers a form submission.
 
 **Cancel Bus** deserves special handling: the official page has no portal-side confirmation
-dialog, so the next action there is immediately real. Portico never clicks or submits it and
+dialog, so the next action there is immediately real. MyIUST never clicks or submits it and
 the UI carries a specific warning.
 
 A form that needs a file upload is not submitted by the app; it points at the official page
@@ -494,7 +494,7 @@ instead, because the app does not upload files.
 See [`OPEN_QUESTIONS.md`](OPEN_QUESTIONS.md) for the maintained list. The high-impact ones:
 
 - reCAPTCHA v3 enforcement on login;
-- captcha TTL/single-use semantics (Portico assumes single-use);
+- captcha TTL/single-use semantics (MyIUST assumes single-use);
 - RememberMe persistence semantics;
 - true auth-cookie lifetime and sliding vs absolute session timeout;
 - Awards/Courses live captcha flow after a fresh session;

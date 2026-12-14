@@ -95,7 +95,7 @@ private val topTabs = listOf(
 )
 
 @Composable
-fun PorticoApp(model: AppModel, autoStart: Boolean = true) {
+fun MyIUSTApp(model: AppModel, autoStart: Boolean = true) {
     LaunchedEffect(autoStart) { if (autoStart) model.beginStart() }
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -174,7 +174,7 @@ private fun SplashScreen() {
             }
             androidx.compose.foundation.layout.Spacer(Modifier.size(18.dp))
             Text(
-                "Portico",
+                "MyIUST",
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
             )

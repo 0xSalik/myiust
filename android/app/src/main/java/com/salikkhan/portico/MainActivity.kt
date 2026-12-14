@@ -5,8 +5,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import com.salikkhan.portico.ui.PorticoApp
-import com.salikkhan.portico.ui.theme.PorticoTheme
+import com.salikkhan.portico.ui.MyIUSTApp
+import com.salikkhan.portico.ui.theme.MyIUSTTheme
 
 class MainActivity : ComponentActivity() {
     private val model: AppModel by viewModels()
@@ -15,8 +15,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            PorticoTheme {
-                PorticoApp(model)
+            MyIUSTTheme {
+                MyIUSTApp(model)
             }
         }
     }

@@ -79,7 +79,7 @@ struct AttendanceView: View {
             }
 
             Section {
-                Text("Attendance is read-only in Portico. If the portal shows a different figure, the portal is authoritative.")
+                Text("Attendance is read-only in MyIUST. If the portal shows a different figure, the portal is authoritative.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -254,7 +254,7 @@ struct AttendanceDetailView: View {
             }
 
             Section {
-                Text("If this figure differs from the official portal, the portal is authoritative. Portico never marks attendance.")
+                Text("If this figure differs from the official portal, the portal is authoritative. MyIUST never marks attendance.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }

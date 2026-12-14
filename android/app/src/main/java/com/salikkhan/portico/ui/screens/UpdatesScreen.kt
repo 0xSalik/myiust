@@ -45,7 +45,7 @@ import com.salikkhan.portico.data.GitHubReleaseInfo
 import com.salikkhan.portico.data.GitHubUpdateClient
 import com.salikkhan.portico.data.UpdateUiState
 import com.salikkhan.portico.ui.components.ErrorCard
-import com.salikkhan.portico.ui.components.PorticoTopBar
+import com.salikkhan.portico.ui.components.MyIUSTTopBar
 import com.salikkhan.portico.ui.components.RefreshAction
 import com.salikkhan.portico.ui.components.StageButton
 import com.salikkhan.portico.ui.components.StageCard
@@ -97,7 +97,7 @@ fun UpdateAvailableDialog(
                 )
                 Spacer(Modifier.height(Stage.space.sm))
                 Text(
-                    "Portico ${info.versionName} is ready to install.",
+                    "MyIUST ${info.versionName} is ready to install.",
                     style = Stage.type.body,
                     color = Stage.colors.text,
                     textAlign = TextAlign.Center,
@@ -182,7 +182,7 @@ fun UpdatesScreen(model: AppModel, onBack: () -> Unit) {
     }
 
     Column {
-        PorticoTopBar(
+        MyIUSTTopBar(
             title = "Updates",
             subtitle = "Installed version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
             onBack = onBack,
@@ -255,7 +255,7 @@ fun UpdatesScreen(model: AppModel, onBack: () -> Unit) {
                         StageCard {
                             Column(Modifier.padding(Stage.space.row)) {
                                 Text(
-                                    "Downloading Portico ${state.info.versionName}…",
+                                    "Downloading MyIUST ${state.info.versionName}…",
                                     style = Stage.type.bodyStrong,
                                     color = Stage.colors.textStrong,
                                 )
@@ -301,7 +301,7 @@ fun UpdatesScreen(model: AppModel, onBack: () -> Unit) {
                             } else {
                                 StageMessage(
                                     title = "Android approval needed",
-                                    body = "Allow Portico to install updates, then return here and tap Install.",
+                                    body = "Allow MyIUST to install updates, then return here and tap Install.",
                                     tone = StageTone.Warn,
                                     icon = Icons.Filled.Info,
                                 )

@@ -56,7 +56,7 @@ struct MainView: View {
                         .tag(tab)
                 }
             }
-            .navigationTitle("Portico")
+            .navigationTitle("MyIUST")
             .listStyle(.sidebar)
         } detail: {
             NavigationStack {
@@ -109,7 +109,7 @@ struct MainView: View {
                 ContentUnavailableView(
                     "Waiting for the portal code",
                     systemImage: "hourglass",
-                    description: Text("Portico is requesting a fresh image from the portal.")
+                    description: Text("MyIUST is requesting a fresh image from the portal.")
                 )
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {

@@ -335,10 +335,10 @@ object ServiceCatalog {
         ServiceItem("Transport Apply", "/Services/TransportApplication", "Facilities", icon = "bus", behavior = ServiceBehavior.NativeForm),
         ServiceItem("Transport Consent", "/Services/TransportConsentForm", "Facilities", icon = "signature", behavior = ServiceBehavior.NativeForm),
         ServiceItem("Route Change", "/Services/TransportRouteChangeForm", "Facilities", icon = "swap", behavior = ServiceBehavior.NativeForm),
-        ServiceItem("Cancel Bus", "/Services/TransportCancelForm", "Facilities", icon = "cancel", behavior = ServiceBehavior.WebPage, isDestructive = true, note = "Opens the official page with a warning. Portico never submits it."),
+        ServiceItem("Cancel Bus", "/Services/TransportCancelForm", "Facilities", icon = "cancel", behavior = ServiceBehavior.WebPage, isDestructive = true, note = "Opens the official page with a warning. MyIUST never submits it."),
         ServiceItem("Hostel Apply", "/Services/HostelApplicationForm", "Facilities", icon = "building", behavior = ServiceBehavior.NativeForm),
         ServiceItem("Hostel Consent", "/Services/HostelConsentform", "Facilities", icon = "signature", behavior = ServiceBehavior.NativeForm),
-        ServiceItem("Cancel Hostel", "/Services/HostelCancelForm", "Facilities", icon = "cancel", behavior = ServiceBehavior.WebPage, isDestructive = true, note = "Opens the official page with a warning. Portico never submits it."),
+        ServiceItem("Cancel Hostel", "/Services/HostelCancelForm", "Facilities", icon = "cancel", behavior = ServiceBehavior.WebPage, isDestructive = true, note = "Opens the official page with a warning. MyIUST never submits it."),
         ServiceItem("Library Membership", "/Services/LibraryMembershipApply", "Facilities", icon = "library", behavior = ServiceBehavior.NativeForm),
         ServiceItem("Reprint Membership", "/Services/LibraryMembershipReprint", "Facilities", icon = "printer", behavior = ServiceBehavior.NativeForm),
         ServiceItem("Vehicle Pass", "/Services/VehicleParking", "Facilities", icon = "car", behavior = ServiceBehavior.NativeForm),
@@ -362,7 +362,7 @@ object ServiceCatalog {
         ServiceItem("Examination", "/Services/Examination", "Student", icon = "school", behavior = ServiceBehavior.NativePage),
 
         ServiceItem("Change Password", "/Account/ManagePassword", "Account", icon = "key", behavior = ServiceBehavior.NativeForm, note = "Submits the portal form after your confirmation."),
-        ServiceItem("Profile", "portico://profile", "Account", ServiceKind.Profile, "person"),
+        ServiceItem("Profile", "myiust://profile", "Account", ServiceKind.Profile, "person"),
     )
 
     fun grouped(): List<Pair<String, List<ServiceItem>>> = grouped(all)

@@ -89,7 +89,7 @@ struct AttendanceDailyView: View {
                     Label("Open the official attendance page", systemImage: "safari")
                 }
             } footer: {
-                Text("Attendance is read-only in Portico. The portal is authoritative.")
+                Text("Attendance is read-only in MyIUST. The portal is authoritative.")
             }
         }
         .navigationTitle(course.name)

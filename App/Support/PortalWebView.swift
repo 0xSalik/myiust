@@ -4,7 +4,7 @@ import WebKit
 import PortalKit
 
 /// A web view used only as a deliberate fallback: portal sign-in, or an
-/// official portal page that Portico does not model natively. The app never
+/// official portal page that MyIUST does not model natively. The app never
 /// injects JavaScript that fills or submits a form.
 struct PortalWebView: UIViewRepresentable {
     let url: URL

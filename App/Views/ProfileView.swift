@@ -22,7 +22,7 @@ struct ProfileView: View {
                 ContentUnavailableView {
                     Label("Profile unavailable", systemImage: "person.crop.circle.badge.exclamationmark")
                 } description: {
-                    Text(model.homeError ?? "Portico could not load your portal profile.")
+                    Text(model.homeError ?? "MyIUST could not load your portal profile.")
                 } actions: {
                     Button("Try again") {
                         Task { await model.refreshHome() }
@@ -35,7 +35,7 @@ struct ProfileView: View {
             await model.loadHome()
             await model.loadRegistrationIfNeeded()
         }
-        .alert(Text("Sign out of Portico?"), isPresented: $showSignOut) {
+        .alert(Text("Sign out of MyIUST?"), isPresented: $showSignOut) {
             Button("Sign out", role: .destructive) {
                 Task { await model.signOut() }
             }
@@ -59,7 +59,7 @@ struct ProfileView: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Portico will open the official page but will not fill or submit the form. Your new password is entered only on the portal.")
+            Text("MyIUST will open the official page but will not fill or submit the form. Your new password is entered only on the portal.")
         }
         .sheet(isPresented: $showPasswordPortal) {
             PortalServiceSheet(
@@ -176,9 +176,9 @@ struct ProfileView: View {
                     }
                 }
             } header: {
-                Text("Portico")
+                Text("MyIUST")
             } footer: {
-                Text("Password changes are handled only on the official portal page. Portico never asks for a new password.")
+                Text("Password changes are handled only on the official portal page. MyIUST never asks for a new password.")
             }
 
             if model.liveActionsAllowed {
@@ -190,7 +190,7 @@ struct ProfileView: View {
             }
 
             Section {
-                Text("Portico is an unofficial client and is not affiliated with IUST. The official student portal remains the source of truth for records, fees, and notices.")
+                Text("MyIUST is an unofficial client and is not affiliated with IUST. The official student portal remains the source of truth for records, fees, and notices.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -242,14 +242,14 @@ struct SettingsView: View {
             } header: {
                 Text("Data & privacy")
             } footer: {
-                Text("Portico caches read-only profile, attendance, results, fees, and registration snapshots on this device. It never caches passwords, cookies, captcha images, or raw HTML.")
+                Text("MyIUST caches read-only profile, attendance, results, fees, and registration snapshots on this device. It never caches passwords, cookies, captcha images, or raw HTML.")
             }
 
             Section {
-                Text("Portico displays portal captcha images untouched. A human must type every code. The app never reads, solves, replays, or outsources a captcha.")
+                Text("MyIUST displays portal captcha images untouched. A human must type every code. The app never reads, solves, replays, or outsources a captcha.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
-                Text("Portico never submits a write form automatically. When you open a portal form, you are in the official portal page.")
+                Text("MyIUST never submits a write form automatically. When you open a portal form, you are in the official portal page.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             } header: {
@@ -270,7 +270,7 @@ struct SettingsView: View {
 
             Section {
                 LabeledContent("Version", value: model.appVersion)
-                Text("Portico is an unofficial client and is not affiliated with or endorsed by the Islamic University of Science and Technology.")
+                Text("MyIUST is an unofficial client and is not affiliated with or endorsed by the Islamic University of Science and Technology.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             } header: {
@@ -279,7 +279,7 @@ struct SettingsView: View {
         }
         .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.inline)
-        .alert(Text("Sign out of Portico?"), isPresented: $showSignOut) {
+        .alert(Text("Sign out of MyIUST?"), isPresented: $showSignOut) {
             Button("Sign out", role: .destructive) {
                 Task { await model.signOut() }
             }

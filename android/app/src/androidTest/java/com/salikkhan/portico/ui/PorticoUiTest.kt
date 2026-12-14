@@ -30,7 +30,7 @@ import com.salikkhan.portico.data.PortalTable
 import com.salikkhan.portico.ui.components.CaptchaCodeField
 import com.salikkhan.portico.ui.components.PortalWebScreen
 import com.salikkhan.portico.ui.screens.UpdatesScreen
-import com.salikkhan.portico.ui.theme.PorticoTheme
+import com.salikkhan.portico.ui.theme.MyIUSTTheme
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -60,9 +60,9 @@ class PorticoUiTest {
     fun loginScreenRendersInTheNewDesign() {
         model.phase = AppPhase.SignedOut
         compose.setContent {
-            PorticoTheme { PorticoApp(model, autoStart = false) }
+            MyIUSTTheme { MyIUSTApp(model, autoStart = false) }
         }
-        compose.onNodeWithText("Portico").assertExists()
+        compose.onNodeWithText("MyIUST").assertExists()
         compose.onAllNodesWithText("Sign in").onFirst().assertExists()
         compose.onNodeWithText("Use the official portal sign-in page").assertExists()
         capture("00-login")
@@ -71,7 +71,7 @@ class PorticoUiTest {
     @Test
     fun signedInScreensRenderInTheNewDesign() {
         compose.setContent {
-            PorticoTheme { PorticoApp(model, autoStart = false) }
+            MyIUSTTheme { MyIUSTApp(model, autoStart = false) }
         }
 
         compose.onNodeWithText("Preview Student").assertExists()
@@ -144,7 +144,7 @@ class PorticoUiTest {
     @Test
     fun tappingAMonthOpensItsDailyAttendance() {
         compose.setContent {
-            PorticoTheme { PorticoApp(model, autoStart = false) }
+            MyIUSTTheme { MyIUSTApp(model, autoStart = false) }
         }
         navigateTo("Attendance")
         compose.onNodeWithText("Data Structures").performClick()
@@ -160,7 +160,7 @@ class PorticoUiTest {
     @Test
     fun nativeServicePageRendersAndConfirms() {
         compose.setContent {
-            PorticoTheme { PorticoApp(model, autoStart = false) }
+            MyIUSTTheme { MyIUSTApp(model, autoStart = false) }
         }
         navigateTo("Services")
         search("Transport Apply")
@@ -185,7 +185,7 @@ class PorticoUiTest {
         model.updateState = UpdateUiState.Available(fakeUpdate())
         model.updateDialogVisible = true
         compose.setContent {
-            PorticoTheme { PorticoApp(model, autoStart = false) }
+            MyIUSTTheme { MyIUSTApp(model, autoStart = false) }
         }
         compose.onNodeWithText("Update available").assertExists()
         compose.onNodeWithText("Update now").assertExists()
@@ -200,7 +200,7 @@ class PorticoUiTest {
     fun updatesPageShowsChangelogAndDownload() {
         model.updateState = UpdateUiState.Available(fakeUpdate())
         compose.setContent {
-            PorticoTheme { UpdatesScreen(model = model, onBack = {}) }
+            MyIUSTTheme { UpdatesScreen(model = model, onBack = {}) }
         }
         compose.onNodeWithText("What's new").assertExists()
         compose.onNodeWithText("Faster startup", substring = true).assertExists()
@@ -210,17 +210,17 @@ class PorticoUiTest {
 
     private fun fakeUpdate(): GitHubReleaseInfo = GitHubReleaseInfo(
         tagName = "v99.0.0",
-        name = "Portico 99.0.0",
+        name = "MyIUST 99.0.0",
         body = "# Highlights\n\n- Faster startup\n- Clearer attendance",
         publishedAt = "2026-12-01T00:00:00Z",
-        htmlUrl = "https://github.com/0xSalik/portico/releases/tag/v99.0.0",
-        apkAsset = UpdateAsset("Portico-99.0.0-android.apk", "https://example.com/app.apk", 12345),
+        htmlUrl = "https://github.com/0xSalik/myiust/releases/tag/v99.0.0",
+        apkAsset = UpdateAsset("MyIUST-99.0.0-android.apk", "https://example.com/app.apk", 12345),
     )
 
     @Test
     fun destructiveServicesAlwaysOpenTheOfficialPage() {
         compose.setContent {
-            PorticoTheme { PorticoApp(model, autoStart = false) }
+            MyIUSTTheme { MyIUSTApp(model, autoStart = false) }
         }
         navigateTo("Services")
 
@@ -240,7 +240,7 @@ class PorticoUiTest {
     @Test
     fun destructivePortalPageShowsReadOnlyWarning() {
         compose.setContent {
-            PorticoTheme {
+            MyIUSTTheme {
                 PortalWebScreen(
                     title = "Cancel Bus",
                     initialUrl = "about:blank",
@@ -255,7 +255,7 @@ class PorticoUiTest {
 
         compose.onNodeWithText("Official page · read-only").assertExists()
         compose.onNodeWithText(
-            "Portico will not click, submit, or confirm anything on this page.",
+            "MyIUST will not click, submit, or confirm anything on this page.",
             substring = true,
         ).assertExists()
         compose.onNodeWithText("Done").assertExists()
@@ -265,7 +265,7 @@ class PorticoUiTest {
     fun captchaKeypadAcceptsAsciiCharactersAndBackspace() {
         val code = mutableStateOf("")
         compose.setContent {
-            PorticoTheme {
+            MyIUSTTheme {
                 CaptchaCodeField(
                     value = code.value,
                     onValueChange = { code.value = it },

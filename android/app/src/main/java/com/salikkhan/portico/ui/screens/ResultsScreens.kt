@@ -27,7 +27,7 @@ import com.salikkhan.portico.data.SemesterResult
 import com.salikkhan.portico.ui.components.EmptyState
 import com.salikkhan.portico.ui.components.ErrorCard
 import com.salikkhan.portico.ui.components.LoadingState
-import com.salikkhan.portico.ui.components.PorticoTopBar
+import com.salikkhan.portico.ui.components.MyIUSTTopBar
 import com.salikkhan.portico.ui.components.RefreshAction
 import com.salikkhan.portico.ui.components.StageButton
 import com.salikkhan.portico.ui.components.StageCard
@@ -56,7 +56,7 @@ fun ResultsScreen(
     }
 
     Column {
-        PorticoTopBar(
+        MyIUSTTopBar(
             title = "Results",
             actions = {
                 RefreshAction(
@@ -70,7 +70,7 @@ fun ResultsScreen(
             results == null -> EmptyState(
                 title = "Results are protected",
                 message = model.resultsError
-                    ?: "The portal asks for a human-solved image code before it shows results. Portico never solves it for you.",
+                    ?: "The portal asks for a human-solved image code before it shows results. MyIUST never solves it for you.",
                 icon = Icons.Filled.Lock,
                 action = {
                     StageButton(
@@ -87,7 +87,7 @@ fun ResultsScreen(
                 item {
                     StageSection(
                         title = "Standing",
-                        footer = "The portal publishes SGPA per semester. This CGPA is credit-weighted across the courses Portico can read.",
+                        footer = "The portal publishes SGPA per semester. This CGPA is credit-weighted across the courses MyIUST can read.",
                     ) {
                         Column {
                             StageFigure(
@@ -191,7 +191,7 @@ fun ResultsCourseDetailScreen(
     val course = semester?.courses?.firstOrNull { it.courseCode == courseCode }
 
     Column {
-        PorticoTopBar(title = course?.title ?: "Course", onBack = onBack)
+        MyIUSTTopBar(title = course?.title ?: "Course", onBack = onBack)
         if (course == null) {
             EmptyState(title = "Course unavailable", message = "This course is not in the loaded results.")
             return@Column
@@ -227,7 +227,7 @@ fun ResultsCourseDetailScreen(
             }
             item {
                 Text(
-                    "Marks and grades are the portal's own. Portico does not recalculate them.",
+                    "Marks and grades are the portal's own. MyIUST does not recalculate them.",
                     style = Stage.type.caption,
                     color = Stage.colors.textFaint,
                     modifier = Modifier.padding(horizontal = Stage.space.md),

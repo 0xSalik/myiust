@@ -1,4 +1,4 @@
-# Portico Status
+# MyIUST Status
 
 Last updated: **2026-11-23**
 Target: IUST student portal, `https://studentservice.iust.ac.in/`
@@ -14,14 +14,14 @@ Gradle 9.8.2, Kotlin 2.2.10, JDK 25, Compose BOM 2026.09.00
 | 1 — PortalKit | Complete | Models, serialized cookie session, Keychain vault, WebForms postbacks, parsers, live/mock/demo clients, unit tests |
 | 2 — Native app | Complete | SwiftUI iPhone tabs, iPad sidebar + multi-window models, login, web fallback, Home, Attendance (monthly + daily), Results, Services (every service native), Awards, Courses for Exam, Fees, Registration, Profile, Settings, captcha sheet, cache, demo mode |
 | 3 — Validation & docs | Complete | Simulator validation, dark mode/Dynamic Type/iPad checks, UI tests, README/Makefile, docs |
-| 4 — Portico release | Complete | Results credit/CGPA fix, ASCII captcha keypad, reCAPTCHA fallback classification, debug-only demo, unsigned Release IPA |
+| 4 — MyIUST release | Complete | Results credit/CGPA fix, ASCII captcha keypad, reCAPTCHA fallback classification, debug-only demo, unsigned Release IPA |
 | 5 — Android client | Implemented; live-gated | Kotlin/Jetpack Compose port of models, parsers, session, encrypted storage, native screens, WebView fallback, adaptive icon, unit and Compose UI tests |
 | 6 — Full native coverage (both platforms) | Implemented; live-gated | Generic native page engine, portal menu discovery, confirmed in-app form submission, day-by-day attendance, stageshow design system on Android |
 
 Phase 1 was committed as `b6c7db9` (“Phase 1: portal discovery, models, parsers, and
 tests”). Phase 2 was committed as `b0ce61c` (“Phase 2: native SwiftUI app shell, session,
 demo, and portal flows”). Phase 3 (validation, README/Makefile, and documentation) was
-committed as `103f02a`. The post-validation fixes and Portico release packaging are in the
+committed as `103f02a`. The post-validation fixes and MyIUST release packaging are in the
 latest commits.
 
 ## Verified evidence
@@ -81,9 +81,9 @@ latest commits.
 | Suite | Result |
 |---|---|---|
 | PortalKit `swift test` | 45 tests, 0 failures |
-| Portico UI tests | 10 tests, 0 failures: demo results captcha, attendance + profile, services/Awards, Cancel Bus warning, Cancel Hostel warning, native service form + submission confirmation, day-by-day attendance, native instructions + documents, native form captcha image, live portal web fallback |
+| MyIUST UI tests | 10 tests, 0 failures: demo results captcha, attendance + profile, services/Awards, Cancel Bus warning, Cancel Hostel warning, native service form + submission confirmation, day-by-day attendance, native instructions + documents, native form captcha image, live portal web fallback |
 | Debug builds | iPhone 17 Pro / iOS 26.5 and iPad Pro 11-inch (M5) / iOS 26.5 succeed |
-| Release build | `generic/platform=iOS` Release build succeeds with code signing disabled; packaged as `dist/Portico-1.0.0.ipa` |
+| Release build | `generic/platform=iOS` Release build succeeds with code signing disabled; packaged as `dist/MyIUST-1.0.0.ipa` |
 | Demo exclusion | Release binary contains no demo entry-point text, demo student data, `DemoData`, or `MockPortalClient` symbols |
 | Android parser/session tests | `:app:testDebugUnitTest` — 43 tests, 0 failures |
 | Android Compose UI tests | `:app:connectedDebugAndroidTest` — 10 tests, 0 failures on API 37 |
@@ -128,13 +128,13 @@ not packaged into the app or release APK.
 iOS:
 
 ```sh
-make generate       # regenerate Portico.xcodeproj
+make generate       # regenerate MyIUST.xcodeproj
 make build          # build for the selected simulator
 make test           # PortalKit + UI tests (UI fallback test needs network)
 make test-portalkit # offline parser/session tests
 make run            # install and launch the app
 make run-demo       # launch a Debug build with fictional demo data
-make release-ipa    # build and package dist/Portico-1.0.0.ipa (unsigned)
+make release-ipa    # build and package dist/MyIUST-1.0.0.ipa (unsigned)
 ```
 
 Android:

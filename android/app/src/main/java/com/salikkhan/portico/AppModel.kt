@@ -374,7 +374,7 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         try {
             client.adoptCookies(cookies)
             if (!client.restoreSession()) {
-                loginError = "The browser session could not be used by Portico. Try again, or use the portal page for this module."
+                loginError = "The browser session could not be used by MyIUST. Try again, or use the portal page for this module."
                 return false
             }
             finishSignIn(false, "", "")

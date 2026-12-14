@@ -10,24 +10,24 @@ class UpdateReleaseTests {
     private val json = """
         {
           "tag_name": "v1.2.3",
-          "name": "Portico 1.2.3",
+          "name": "MyIUST 1.2.3",
           "body": "# Highlights\n\n- Faster startup\n\nSee [the guide](https://example.com/guide).",
           "published_at": "2026-12-01T10:00:00Z",
-          "html_url": "https://github.com/0xSalik/portico/releases/tag/v1.2.3",
+          "html_url": "https://github.com/0xSalik/myiust/releases/tag/v1.2.3",
           "assets": [
             {
-              "name": "Portico-1.2.3.ipa",
-              "browser_download_url": "https://example.com/Portico-1.2.3.ipa",
+              "name": "MyIUST-1.2.3.ipa",
+              "browser_download_url": "https://example.com/MyIUST-1.2.3.ipa",
               "size": 123
             },
             {
-              "name": "Portico-1.2.3-android.apk",
-              "browser_download_url": "https://example.com/Portico-1.2.3-android.apk",
+              "name": "MyIUST-1.2.3-android.apk",
+              "browser_download_url": "https://example.com/MyIUST-1.2.3-android.apk",
               "size": 456
             },
             {
-              "name": "Portico-1.2.3-android.apk.sha256",
-              "browser_download_url": "https://example.com/Portico-1.2.3-android.apk.sha256",
+              "name": "MyIUST-1.2.3-android.apk.sha256",
+              "browser_download_url": "https://example.com/MyIUST-1.2.3-android.apk.sha256",
               "size": 92
             }
           ]
@@ -39,10 +39,10 @@ class UpdateReleaseTests {
         val release = GitHubUpdateClient.parseRelease(json)
         assertEquals("v1.2.3", release.tagName)
         assertEquals("1.2.3", release.versionName)
-        assertEquals("Portico-1.2.3-android.apk", release.apkAsset.name)
+        assertEquals("MyIUST-1.2.3-android.apk", release.apkAsset.name)
         assertEquals(456L, release.apkAsset.sizeBytes)
         assertNotNull(release.sha256Asset)
-        assertEquals("Portico-1.2.3-android.apk.sha256", release.sha256Asset!!.name)
+        assertEquals("MyIUST-1.2.3-android.apk.sha256", release.sha256Asset!!.name)
     }
 
     @Test

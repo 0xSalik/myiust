@@ -113,7 +113,7 @@ fun LoginScreen(model: AppModel) {
                     )
                     Spacer(Modifier.width(Stage.space.md))
                     Column {
-                        Text("Portico", style = Stage.type.headline, color = Stage.colors.textStrong)
+                        Text("MyIUST", style = Stage.type.headline, color = Stage.colors.textStrong)
                         Text(
                             "Your IUST student portal, with fewer detours.",
                             style = Stage.type.caption,
@@ -304,7 +304,7 @@ fun LoginScreen(model: AppModel) {
 
             Spacer(Modifier.height(Stage.space.lg))
             Text(
-                "Captchas are for humans only. Portico never reads, solves, stores, or reuses the code. Your password goes directly to the university portal over HTTPS.",
+                "Captchas are for humans only. MyIUST never reads, solves, stores, or reuses the code. Your password goes directly to the university portal over HTTPS.",
                 style = Stage.type.caption,
                 color = Stage.colors.textFaint,
                 textAlign = TextAlign.Center,

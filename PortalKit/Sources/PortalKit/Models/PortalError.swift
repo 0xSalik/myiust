@@ -31,7 +31,7 @@ public enum PortalError: Error, LocalizedError, Equatable, Sendable {
         case .captchaIncorrect:
             return "That code was not accepted. Try the new code, or use the portal sign-in page if it keeps failing."
         case .browserVerificationRequired:
-            return "The portal requires an invisible Google reCAPTCHA browser check that Portico cannot complete. Use the portal sign-in page."
+            return "The portal requires an invisible Google reCAPTCHA browser check that MyIUST cannot complete. Use the portal sign-in page."
         case .accountLocked:
             return "This account is locked. Contact the university office."
         case .portalUnavailable(let detail):

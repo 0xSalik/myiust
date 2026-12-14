@@ -59,7 +59,7 @@ import com.salikkhan.portico.data.ServiceItem
 import com.salikkhan.portico.isLocked
 import com.salikkhan.portico.ui.components.CaptchaCodeField
 import com.salikkhan.portico.ui.components.ErrorCard
-import com.salikkhan.portico.ui.components.PorticoTopBar
+import com.salikkhan.portico.ui.components.MyIUSTTopBar
 import com.salikkhan.portico.ui.components.RefreshAction
 import com.salikkhan.portico.ui.components.StageButton
 import com.salikkhan.portico.ui.components.StageCard
@@ -98,7 +98,7 @@ fun ServiceDetailScreen(
     LaunchedEffect(item.route) { model.loadServicePage(item) }
 
     Column {
-        PorticoTopBar(
+        MyIUSTTopBar(
             title = item.title,
             subtitle = state.page?.heading?.takeIf { it != item.title },
             onBack = onBack,
@@ -178,7 +178,7 @@ fun ServiceDetailScreen(
                     item {
                         StageSection(
                             title = "Portal code",
-                            footer = "Type the characters you see. Portico never reads or solves the image for you.",
+                            footer = "Type the characters you see. MyIUST never reads or solves the image for you.",
                         ) {
                             Column(Modifier.padding(Stage.space.row)) {
                                 val data = model.serviceCaptchaImages[item.route]
@@ -271,7 +271,7 @@ fun ServiceDetailScreen(
                         StageCard {
                             StageMessage(
                                 title = "This form needs a file",
-                                body = "Portico cannot attach files. Complete this form on the official page.",
+                                body = "MyIUST cannot attach files. Complete this form on the official page.",
                                 tone = StageTone.Warn,
                                 icon = Icons.Filled.Attachment,
                             )
@@ -292,7 +292,7 @@ fun ServiceDetailScreen(
                             }
                             Spacer(Modifier.height(Stage.space.sm))
                             Text(
-                                "Portico asks for confirmation before it sends anything to the portal.",
+                                "MyIUST asks for confirmation before it sends anything to the portal.",
                                 style = Stage.type.caption,
                                 color = Stage.colors.textFaint,
                                 modifier = Modifier.padding(horizontal = Stage.space.md),

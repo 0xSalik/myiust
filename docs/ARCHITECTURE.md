@@ -1,11 +1,11 @@
-# Portico Architecture
+# MyIUST Architecture
 
 Status: implemented for Phase 2, with validation documented in
 [`STATUS.md`](STATUS.md). This document explains the current design, not a future wishlist.
 
 ## 1. Goals and constraints
 
-Portico is a native SwiftUI client for a legacy ASP.NET WebForms portal. The portal has no
+MyIUST is a native SwiftUI client for a legacy ASP.NET WebForms portal. The portal has no
 public API, no stable JSON contract, and an image-captcha gate on several modules. The
 architecture therefore separates three concerns:
 
@@ -87,7 +87,7 @@ and cannot enter demo mode.
 - `ResponseClassifier` checks after every request.
 
 Why disable URLSession cookies? The portal sets overlapping cookies and a mix of
-`__AntiXsrfToken`, `ASP.NET_SessionId`, and auth cookies. Portico needs explicit control over
+`__AntiXsrfToken`, `ASP.NET_SessionId`, and auth cookies. MyIUST needs explicit control over
 what is sent, what is persisted, and what is imported from the web view. The own
 `CookieJar` also gives deterministic expiration handling and testability.
 
@@ -163,7 +163,7 @@ shared device state, but each window's in-memory snapshots and errors are indepe
 
 ### 4.2 Navigation and windows
 
-- `PorticoApp` exposes a `WindowGroup`; `Info.plist` declares
+- `MyIUSTApp` exposes a `WindowGroup`; `Info.plist` declares
   `UIApplicationSupportsMultipleScenes`.
 - `RootView` owns an `AppModel` per scene and switches between:
   - `LaunchView` while restoring,
@@ -351,4 +351,4 @@ demo restores the live session from the Keychain if one is still valid.
 - No background refresh, push notifications, or offline write queue.
 - No analytics, tracking, advertising, or third-party crash SDK.
 - No attempt to reverse-engineer or bypass reCAPTCHA v3.
-- No claim that Portico is an official record.
+- No claim that MyIUST is an official record.

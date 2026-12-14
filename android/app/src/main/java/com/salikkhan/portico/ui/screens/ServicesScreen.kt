@@ -29,7 +29,7 @@ import com.salikkhan.portico.data.ServiceCatalog
 import com.salikkhan.portico.data.ServiceItem
 import com.salikkhan.portico.data.ServiceKind
 import com.salikkhan.portico.ui.components.EmptyState
-import com.salikkhan.portico.ui.components.PorticoTopBar
+import com.salikkhan.portico.ui.components.MyIUSTTopBar
 import com.salikkhan.portico.ui.components.ServiceIcon
 import com.salikkhan.portico.ui.components.StageCard
 import com.salikkhan.portico.ui.components.StageDivider
@@ -43,7 +43,7 @@ import com.salikkhan.portico.ui.theme.Stage
  * Every portal service, grouped as the portal groups them.
  *
  * Destructive services never open a native form: they ask first, then hand the
- * student to the official page. Portico never fills or submits them.
+ * student to the official page. MyIUST never fills or submits them.
  */
 @Composable
 fun ServicesScreen(
@@ -92,7 +92,7 @@ fun ServicesScreen(
     val groups = ServiceCatalog.grouped(filtered)
 
     Column {
-        PorticoTopBar(title = "Services", subtitle = "${services.size} portal services")
+        MyIUSTTopBar(title = "Services", subtitle = "${services.size} portal services")
         StageScreen {
             item {
                 OutlinedTextField(
@@ -145,7 +145,7 @@ fun ServicesScreen(
 
             item {
                 Text(
-                    "Every service is shown natively. Portico sends a form only after you confirm it, and destructive services always open the official page with a warning.",
+                    "Every service is shown natively. MyIUST sends a form only after you confirm it, and destructive services always open the official page with a warning.",
                     style = Stage.type.caption,
                     color = Stage.colors.textFaint,
                     modifier = Modifier.padding(horizontal = Stage.space.md),
@@ -169,9 +169,9 @@ fun ServicesScreen(
             text = {
                 Text(
                     if (isBus) {
-                        "This opens the official Cancel Bus page. It has no portal-side confirmation dialog. Portico will not click or submit anything, but the next action you take on the portal page is real. Continue only if you intend to cancel your bus service."
+                        "This opens the official Cancel Bus page. It has no portal-side confirmation dialog. MyIUST will not click or submit anything, but the next action you take on the portal page is real. Continue only if you intend to cancel your bus service."
                     } else {
-                        "This page can change or cancel a service immediately. Portico will only open the official page; it never fills or submits the form for you. Check every choice before acting."
+                        "This page can change or cancel a service immediately. MyIUST will only open the official page; it never fills or submits the form for you. Check every choice before acting."
                     },
                     style = Stage.type.body,
                 )

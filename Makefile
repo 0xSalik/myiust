@@ -5,27 +5,27 @@ SHELL := /bin/zsh
 DEVELOPER_DIR ?= /Applications/Xcode.app/Contents/Developer
 export DEVELOPER_DIR
 
-PROJECT       := Portico.xcodeproj
-SCHEME        := Portico
+PROJECT       := MyIUST.xcodeproj
+SCHEME        := MyIUST
 SIMULATOR     ?= iPhone 17 Pro
 SIMULATOR_OS  ?= 26.5
 DESTINATION   := platform=iOS Simulator,name=$(SIMULATOR),OS=$(SIMULATOR_OS)
 DERIVED_DATA  := .build/DerivedData
 RELEASE_DATA  := .build/ReleaseDerivedData
 BUNDLE_ID     := com.salikkhan.portico
-VERSION       := 1.1.1
-APP           := $(DERIVED_DATA)/Build/Products/Debug-iphonesimulator/Portico.app
-RELEASE_APP   := $(RELEASE_DATA)/Build/Products/Release-iphoneos/Portico.app
+VERSION       := 1.1.2
+APP           := $(DERIVED_DATA)/Build/Products/Debug-iphonesimulator/MyIUST.app
+RELEASE_APP   := $(RELEASE_DATA)/Build/Products/Release-iphoneos/MyIUST.app
 DIST          := dist
-IPA           := $(DIST)/Portico-$(VERSION).ipa
+IPA           := $(DIST)/MyIUST-$(VERSION).ipa
 XCODE_ROOT    := $(abspath $(DEVELOPER_DIR)/../..)
 
 .DEFAULT_GOAL := help
 .PHONY: help generate build test test-portalkit test-app run run-demo release-ipa boot-simulator clean distclean
 
 help:
-	@printf 'Portico — native IUST portal client\n\n'
-	@printf '  make generate      Generate Portico.xcodeproj from project.yml\n'
+	@printf 'MyIUST: native IUST portal client\n\n'
+	@printf '  make generate      Generate MyIUST.xcodeproj from project.yml\n'
 	@printf '  make build         Build for the simulator destination\n'
 	@printf '  make test          Run PortalKit tests and the app UI tests\n'
 	@printf '  make test-portalkit  Run only the PortalKit parser/session tests\n'
@@ -74,7 +74,7 @@ release-ipa: generate
 		CODE_SIGNING_REQUIRED=NO \
 		build
 	@mkdir -p "$(DIST)/Payload"
-	@ditto "$(RELEASE_APP)" "$(DIST)/Payload/Portico.app"
+	@ditto "$(RELEASE_APP)" "$(DIST)/Payload/MyIUST.app"
 	@ditto -c -k --norsrc --keepParent "$(DIST)/Payload" "$(IPA)"
 	@rm -rf "$(DIST)/Payload"
 	@printf '\nUnsigned IPA: %s\n' "$(IPA)"

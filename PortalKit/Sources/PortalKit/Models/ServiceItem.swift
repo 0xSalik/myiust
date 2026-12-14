@@ -101,10 +101,10 @@ public enum ServiceCatalog {
         ServiceItem(title: "Transport Apply", route: "/Services/TransportApplication", group: "Facilities", kind: .webForm, behavior: .nativeForm, systemImage: "bus"),
         ServiceItem(title: "Transport Consent", route: "/Services/TransportConsentForm", group: "Facilities", kind: .webForm, behavior: .nativeForm, systemImage: "signature"),
         ServiceItem(title: "Route Change", route: "/Services/TransportRouteChangeForm", group: "Facilities", kind: .webForm, behavior: .nativeForm, systemImage: "arrow.triangle.swap"),
-        ServiceItem(title: "Cancel Bus", route: "/Services/TransportCancelForm", group: "Facilities", kind: .webForm, behavior: .webPage, systemImage: "xmark.circle", isDestructive: true, note: "Destructive. Opens the official page with a warning; Portico never submits it."),
+        ServiceItem(title: "Cancel Bus", route: "/Services/TransportCancelForm", group: "Facilities", kind: .webForm, behavior: .webPage, systemImage: "xmark.circle", isDestructive: true, note: "Destructive. Opens the official page with a warning; MyIUST never submits it."),
         ServiceItem(title: "Hostel Apply", route: "/Services/HostelApplicationForm", group: "Facilities", kind: .webForm, behavior: .nativeForm, systemImage: "building.2"),
         ServiceItem(title: "Hostel Consent", route: "/Services/HostelConsentform", group: "Facilities", kind: .webForm, behavior: .nativeForm, systemImage: "signature"),
-        ServiceItem(title: "Cancel Hostel", route: "/Services/HostelCancelForm", group: "Facilities", kind: .webForm, behavior: .webPage, systemImage: "xmark.circle", isDestructive: true, note: "Destructive. Opens the official page with a warning; Portico never submits it."),
+        ServiceItem(title: "Cancel Hostel", route: "/Services/HostelCancelForm", group: "Facilities", kind: .webForm, behavior: .webPage, systemImage: "xmark.circle", isDestructive: true, note: "Destructive. Opens the official page with a warning; MyIUST never submits it."),
         ServiceItem(title: "Library Membership", route: "/Services/LibraryMembershipApply", group: "Facilities", kind: .webForm, behavior: .nativeForm, systemImage: "books.vertical"),
         ServiceItem(title: "Reprint Membership", route: "/Services/LibraryMembershipReprint", group: "Facilities", kind: .webForm, behavior: .nativeForm, systemImage: "printer"),
         ServiceItem(title: "Vehicle Pass", route: "/Services/VehicleParking", group: "Facilities", kind: .webForm, behavior: .nativeForm, systemImage: "car"),
@@ -133,7 +133,7 @@ public enum ServiceCatalog {
 
         // MARK: Account
         ServiceItem(title: "Change Password", route: "/Account/ManagePassword", group: "Account", kind: .webForm, behavior: .nativeForm, systemImage: "key", note: "Submits the portal's password form after your confirmation."),
-        ServiceItem(title: "Profile", route: "portico://profile", group: "Account", kind: .profile, systemImage: "person.crop.circle")
+        ServiceItem(title: "Profile", route: "myiust://profile", group: "Account", kind: .profile, systemImage: "person.crop.circle")
     ]
 
     public static func grouped() -> [(group: String, items: [ServiceItem])] {

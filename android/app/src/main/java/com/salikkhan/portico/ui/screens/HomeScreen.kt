@@ -24,7 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.salikkhan.portico.AppModel
 import com.salikkhan.portico.ui.components.ErrorCard
-import com.salikkhan.portico.ui.components.PorticoTopBar
+import com.salikkhan.portico.ui.components.MyIUSTTopBar
 import com.salikkhan.portico.ui.components.RefreshAction
 import com.salikkhan.portico.ui.components.StageButton
 import com.salikkhan.portico.ui.components.StageCard
@@ -61,7 +61,7 @@ fun HomeScreen(
     LaunchedEffect(Unit) { model.loadHome() }
 
     Column {
-        PorticoTopBar(
+        MyIUSTTopBar(
             title = greeting(model.profile?.name),
             subtitle = model.profile?.programme?.ifEmpty { null } ?: "IUST student portal",
             actions = {
@@ -195,7 +195,7 @@ fun HomeScreen(
 
             item {
                 Text(
-                    "Portico reads the portal. The university's own record is always authoritative.",
+                    "MyIUST reads the portal. The university's own record is always authoritative.",
                     style = Stage.type.caption,
                     color = Stage.colors.textFaint,
                     modifier = Modifier.padding(horizontal = Stage.space.md),

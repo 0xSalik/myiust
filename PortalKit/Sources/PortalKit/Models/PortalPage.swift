@@ -6,11 +6,11 @@ public enum ServiceBehavior: String, Codable, Sendable, Hashable {
     case dedicated
     /// A generic native page that mirrors the portal's read-only content.
     case nativePage
-    /// A generic native form. The user fills it and Portico submits it only
+    /// A generic native form. The user fills it and MyIUST submits it only
     /// after an explicit confirmation.
     case nativeForm
     /// The official portal page, opened in the app's web view after a
-    /// confirmation. Reserved for destructive services Portico never submits.
+    /// confirmation. Reserved for destructive services MyIUST never submits.
     case webPage
     /// A link that leaves the app.
     case external

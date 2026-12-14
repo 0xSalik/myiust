@@ -82,7 +82,7 @@ struct ServiceDetailView: View {
                     } header: {
                         Text("Portal code")
                     } footer: {
-                        Text("Type the characters you see. Portico never reads or solves the image for you.")
+                        Text("Type the characters you see. MyIUST never reads or solves the image for you.")
                     }
                 }
 
@@ -134,14 +134,14 @@ struct ServiceDetailView: View {
                             .disabled(state.isSubmitting)
                         }
                     } footer: {
-                        Text("Portico asks for confirmation before it sends anything to the portal.")
+                        Text("MyIUST asks for confirmation before it sends anything to the portal.")
                     }
                 }
 
                 if page.hasFileUpload {
                     Section {
                         Label(
-                            "This form needs a file upload. Portico cannot attach files, so complete it on the official page.",
+                            "This form needs a file upload. MyIUST cannot attach files, so complete it on the official page.",
                             systemImage: "paperclip"
                         )
                         .font(.footnote)
@@ -427,7 +427,7 @@ struct PortalTableGrid: View {
 }
 
 /// The portal's own captcha image, fetched with the native session. The image
-/// is shown untouched; Portico never reads or solves it.
+/// is shown untouched; MyIUST never reads or solves it.
 struct PortalCaptchaImage: View {
     @Environment(AppModel.self) private var model
     let urlString: String

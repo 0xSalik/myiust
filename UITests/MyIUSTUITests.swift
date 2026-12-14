@@ -1,7 +1,7 @@
 import XCTest
 
 @MainActor
-final class PorticoUITests: XCTestCase {
+final class MyIUSTUITests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
     }

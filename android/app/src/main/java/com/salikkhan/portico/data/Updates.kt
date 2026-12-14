@@ -45,14 +45,14 @@ sealed interface ChangelogBlock {
 class UpdateException(message: String) : Exception(message)
 
 /**
- * Checks GitHub releases for a newer Portico build and downloads it.
+ * Checks GitHub releases for a newer MyIUST build and downloads it.
  *
  * Only the latest full release is considered, so prereleases never prompt an
  * update. Downloads are verified against the release's SHA-256 asset when one
  * is published, and the APK's package and version are checked before install.
  */
 class GitHubUpdateClient(
-    private val repository: String = "0xSalik/portico",
+    private val repository: String = "0xSalik/myiust",
     private val client: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(60, TimeUnit.SECONDS)
@@ -65,7 +65,7 @@ class GitHubUpdateClient(
             .url("https://api.github.com/repos/$repository/releases/latest")
             .header("Accept", "application/vnd.github+json")
             .header("X-GitHub-Api-Version", "2022-11-28")
-            .header("User-Agent", "Portico-Android")
+            .header("User-Agent", "MyIUST-Android")
             .build()
         val response = client.newCall(request).execute()
         response.use { resp ->
@@ -94,7 +94,7 @@ class GitHubUpdateClient(
         val expectedSha = info.sha256Asset?.let { asset ->
             val request = Request.Builder()
                 .url(asset.downloadUrl)
-                .header("User-Agent", "Portico-Android")
+                .header("User-Agent", "MyIUST-Android")
                 .build()
             val response = client.newCall(request).execute()
             response.use { resp ->
@@ -106,7 +106,7 @@ class GitHubUpdateClient(
         val request = Request.Builder()
             .url(info.apkAsset.downloadUrl)
             .header("Accept", "application/octet-stream")
-            .header("User-Agent", "Portico-Android")
+            .header("User-Agent", "MyIUST-Android")
             .build()
         val response = client.newCall(request).execute()
         response.use { resp ->
@@ -266,7 +266,7 @@ class GitHubUpdateClient(
                 }
             }.getOrNull() ?: return "The downloaded file is not a valid Android app."
             if (info.packageName != context.packageName) {
-                return "The downloaded file does not belong to Portico."
+                return "The downloaded file does not belong to MyIUST."
             }
             val version = info.versionName.orEmpty()
             if (version.isNotEmpty() && compareVersions(version, expectedVersionName) < 0) {

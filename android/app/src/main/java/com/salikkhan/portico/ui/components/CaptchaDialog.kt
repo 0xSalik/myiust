@@ -145,7 +145,7 @@ fun CaptchaDialog(model: AppModel) {
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            "A human must read and enter this code. Portico never stores or reuses it.",
+                            "A human must read and enter this code. MyIUST never stores or reuses it.",
                             modifier = Modifier.weight(1f),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,

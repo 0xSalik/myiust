@@ -13,7 +13,7 @@ sealed class PortalError(message: String) : Exception(message) {
         "That code was not accepted. Try the new code, or use the portal sign-in page if it keeps failing.",
     )
     data object BrowserVerificationRequired : PortalError(
-        "The portal requires an invisible Google reCAPTCHA browser check that Portico cannot complete. Use the portal sign-in page.",
+        "The portal requires an invisible Google reCAPTCHA browser check that MyIUST cannot complete. Use the portal sign-in page.",
     )
     data object AccountLocked : PortalError("This account is locked. Contact the university office.")
     data class PortalUnavailable(val detail: String? = null) :

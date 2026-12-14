@@ -27,7 +27,7 @@ struct LoginView: View {
                         .font(.system(size: 42))
                         .foregroundStyle(.tint)
                         .accessibilityHidden(true)
-                    Text("Portico")
+                    Text("MyIUST")
                         .font(.largeTitle.bold())
                     Text("Sign in to your IUST student portal.")
                         .foregroundStyle(.secondary)
@@ -82,7 +82,7 @@ struct LoginView: View {
             } header: {
                 Text("Portal code")
             } footer: {
-                Text("Portico never reads, solves, or remembers the code. The ASCII keypad below the field avoids device keyboard languages, autocorrection, and simulator hardware-keyboard shortcuts.")
+                Text("MyIUST never reads, solves, or remembers the code. The ASCII keypad below the field avoids device keyboard languages, autocorrection, and simulator hardware-keyboard shortcuts.")
             }
 
             Section {
@@ -133,12 +133,12 @@ struct LoginView: View {
                 #if DEBUG
                 Text("The portal page is a fallback if the native sign-in does not work. Demo mode uses fictional data only and never contacts the portal.")
                 #else
-                Text("The portal page is a fallback if the native sign-in does not work. Portico never sees, fills, or submits your password on that page.")
+                Text("The portal page is a fallback if the native sign-in does not work. MyIUST never sees, fills, or submits your password on that page.")
                 #endif
             }
 
             Section {
-                Text("Portico is an unofficial student client. It is not affiliated with or endorsed by the Islamic University of Science and Technology. The official portal remains the source of truth.")
+                Text("MyIUST is an unofficial student client. It is not affiliated with or endorsed by the Islamic University of Science and Technology. The official portal remains the source of truth.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }

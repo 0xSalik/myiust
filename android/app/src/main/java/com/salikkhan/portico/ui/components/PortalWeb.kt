@@ -161,7 +161,7 @@ fun PortalWebScreen(
                     StageCard {
                         StageMessage(
                             title = "Official page · read-only",
-                            body = "Portico will not click, submit, or confirm anything on this page. If you choose to submit a destructive request, do it deliberately on the portal page.",
+                            body = "MyIUST will not click, submit, or confirm anything on this page. If you choose to submit a destructive request, do it deliberately on the portal page.",
                             tone = StageTone.Bad,
                             icon = Icons.Filled.Warning,
                         )
@@ -172,7 +172,7 @@ fun PortalWebScreen(
                     StageCard {
                         StageMessage(
                             title = "Official portal page",
-                            body = "You are using the portal's own page. Portico does not fill in or submit this form.",
+                            body = "You are using the portal's own page. MyIUST does not fill in or submit this form.",
                             tone = StageTone.Warn,
                             icon = Icons.Filled.Warning,
                         )
@@ -187,7 +187,7 @@ fun PortalWebScreen(
                     StageCard {
                         StageMessage(
                             title = "Portal sign-in required",
-                            body = "Sign in on this official page. Your password goes to the portal, not to Portico. After the portal grants a session, return to the native app.",
+                            body = "Sign in on this official page. Your password goes to the portal, not to MyIUST. After the portal grants a session, return to the native app.",
                             tone = StageTone.Warn,
                             icon = Icons.Filled.Warning,
                         )

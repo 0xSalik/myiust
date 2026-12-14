@@ -1,19 +1,19 @@
-# Install Portico
+# Install MyIUST
 
-Portico 1.1.0 is available for iPhone, iPad, and Android. Download both builds from
-[GitHub Releases](https://github.com/0xSalik/portico/releases/latest).
+MyIUST 1.1.2 is available for iPhone, iPad, and Android. Download both builds from
+[GitHub Releases](https://github.com/0xSalik/myiust/releases/latest).
 
 | Platform | File | Build |
 | --- | --- | --- |
-| iPhone or iPad | `Portico-1.1.0.ipa` | Unsigned Release build |
-| Android | `Portico-1.1.0-android.apk` | Signed Release build |
+| iPhone or iPad | `MyIUST-1.1.2.ipa` | Unsigned Release build |
+| Android | `MyIUST-1.1.2-android.apk` | Signed Release build |
 
 Each release includes a `.sha256` file. Check the download before installing.
 
 On macOS or Linux:
 
 ```sh
-shasum -a 256 -c Portico-1.1.0-android.apk.sha256
+shasum -a 256 -c MyIUST-1.1.2-android.apk.sha256
 ```
 
 On Linux, use `sha256sum -c` if `shasum` is unavailable.
@@ -35,7 +35,7 @@ Signing happens locally on your computer.
 
 ### Install with Sideloadly
 
-1. Download `Portico-1.1.0.ipa` from the latest GitHub release.
+1. Download `MyIUST-1.1.2.ipa` from the latest GitHub release.
 2. Open Sideloadly and connect the iPhone or iPad by USB.
 3. Drag the IPA into Sideloadly. Confirm the device and the bundle identifier
    `com.salikkhan.portico`.
@@ -44,11 +44,11 @@ Signing happens locally on your computer.
 5. Start the install and wait for Sideloadly to report success.
 6. On the device, open **Settings > General > VPN & Device Management**, select your
    certificate, and tap **Trust**.
-7. Open Portico from the Home Screen.
+7. Open MyIUST from the Home Screen.
 
 ### Install with AltStore or SideStore
 
-Install AltStore or SideStore with your Apple ID, add the Portico IPA, and install it from
+Install AltStore or SideStore with your Apple ID, add the MyIUST IPA, and install it from
 the tool. AltStore can refresh the app over the same network as AltServer. SideStore
 refreshes on the device with a pairing file.
 
@@ -57,13 +57,13 @@ refreshes on the device with a pairing file.
 If you prefer to build from source:
 
 ```sh
-git clone https://github.com/0xSalik/portico.git
+git clone https://github.com/0xSalik/myiust.git
 cd iustapp
 make generate
-open Portico.xcodeproj
+open MyIUST.xcodeproj
 ```
 
-Select the **Portico** target, open **Signing & Capabilities**, choose your Personal Team,
+Select the **MyIUST** target, open **Signing & Capabilities**, choose your Personal Team,
 then select your connected device and press Run. Xcode creates a development provisioning
 profile for you.
 
@@ -92,7 +92,7 @@ portal page. The image captcha must still be entered by a human.
 
 1. Use an Android device running Android 8.0 or later.
 2. Allow installs from your browser or file manager when Android asks.
-3. Download `Portico-1.1.0-android.apk` from the latest GitHub release.
+3. Download `MyIUST-1.1.2-android.apk` from the latest GitHub release.
 4. Verify it with the matching `.sha256` file.
 
 ### Install
@@ -101,14 +101,14 @@ portal page. The image captcha must still be entered by a human.
 2. Allow installation from this source if Android asks.
 3. Tap **Install**. If Play Protect shows a warning, check that the file came from this
    repository, then choose the option to install anyway.
-4. Open Portico from the app drawer.
+4. Open MyIUST from the app drawer.
 
-Portico is not a Play Store build. From version 1.1.1, the Android app checks GitHub
+MyIUST is not a Play Store build. From version 1.1.1, the Android app checks GitHub
 releases itself. When a newer full release is available, opening the app can show an
 update prompt with **Update now**, **Don't show for this version again**, and
 **Never show**. You can also open **Settings > App updates** at any time to read the
 changelog, download the APK, and continue in Android's installer. The first install
-needs Android's permission to install from Portico. Builds before 1.1.1 update manually
+needs Android's permission to install from MyIUST. Builds before 1.1.1 update manually
 from GitHub.
 
 The certificate SHA-256 for the signed APK is:
@@ -120,13 +120,13 @@ The certificate SHA-256 for the signed APK is:
 ### Updating from the old beta
 
 The old `beta-0.0.2-android` APK used the same signing key. If Android refuses an in place
-update, uninstall the old Portico build first. This removes its local app data.
+update, uninstall the old MyIUST build first. This removes its local app data.
 
 ### Android sign in
 
 Portal sign in uses the native form when the portal accepts it. If the portal asks for a
-browser verification, use the official sign in page inside Portico. Captchas are always
-typed by a human. Portico does not read, save, replay, or solve them.
+browser verification, use the official sign in page inside MyIUST. Captchas are always
+typed by a human. MyIUST does not read, save, replay, or solve them.
 
 ### Build from source
 

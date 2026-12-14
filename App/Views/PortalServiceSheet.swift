@@ -16,7 +16,7 @@ struct PortalServiceSheet: View {
             VStack(spacing: 0) {
                 if isDestructive {
                     Label(
-                        "This official page can change or cancel a service. Portico does not fill or submit it. Check every choice before acting.",
+                        "This official page can change or cancel a service. MyIUST does not fill or submit it. Check every choice before acting.",
                         systemImage: "exclamationmark.triangle.fill"
                     )
                     .font(.footnote)
@@ -38,7 +38,7 @@ struct PortalServiceSheet: View {
             }
             .safeAreaInset(edge: .bottom) {
                 if livePortalEnabled {
-                    Text("Official portal page. Portico does not fill or submit forms for you.")
+                    Text("Official portal page. MyIUST does not fill or submit forms for you.")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity)
@@ -59,7 +59,7 @@ struct PortalServiceSheet: View {
             ContentUnavailableView {
                 Label("Portal forms are disabled in demo mode", systemImage: "safari")
             } description: {
-                Text("Demo mode uses fictional data. Leave demo mode to open the official portal page. Portico will still never submit a form for you.")
+                Text("Demo mode uses fictional data. Leave demo mode to open the official portal page. MyIUST will still never submit a form for you.")
             }
         } else {
             portalContent
@@ -106,7 +106,7 @@ struct PortalServiceSheet: View {
             ContentUnavailableView(
                 "Portal page unavailable",
                 systemImage: "safari",
-                description: Text("Portico could not prepare the portal session.")
+                description: Text("MyIUST could not prepare the portal session.")
             )
         }
     }

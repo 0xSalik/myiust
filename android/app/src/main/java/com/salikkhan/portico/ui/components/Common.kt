@@ -68,7 +68,7 @@ import com.salikkhan.portico.ui.theme.Stage
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PorticoTopBar(
+fun MyIUSTTopBar(
     title: String,
     onBack: (() -> Unit)? = null,
     subtitle: String? = null,

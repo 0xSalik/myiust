@@ -21,7 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.salikkhan.portico.AppModel
 import com.salikkhan.portico.CaptchaModule
-import com.salikkhan.portico.ui.components.PorticoTopBar
+import com.salikkhan.portico.ui.components.MyIUSTTopBar
 import com.salikkhan.portico.ui.components.StageButton
 import com.salikkhan.portico.ui.components.StageCard
 import com.salikkhan.portico.ui.components.StageMessage
@@ -45,7 +45,7 @@ fun AwardsScreen(model: AppModel, onBack: () -> Unit) {
     val tables = (model.captchaTablesModule as? CaptchaModule.Awards)?.let { model.captchaTables }
 
     Column {
-        PorticoTopBar(title = "Awards", onBack = onBack)
+        MyIUSTTopBar(title = "Awards", onBack = onBack)
         StageScreen {
             if (tables != null) {
                 tables.tables.forEachIndexed { index, table ->
@@ -61,7 +61,7 @@ fun AwardsScreen(model: AppModel, onBack: () -> Unit) {
                     StageCard {
                         StageMessage(
                             title = "Protected query",
-                            body = "Awards sits behind the portal's image code. Choose a semester, then type the code yourself. Portico never solves or stores it.",
+                            body = "Awards sits behind the portal's image code. Choose a semester, then type the code yourself. MyIUST never solves or stores it.",
                             tone = StageTone.Accent,
                             icon = Icons.Filled.Lock,
                         )
@@ -140,7 +140,7 @@ fun CoursesForExamScreen(model: AppModel, onBack: () -> Unit) {
     val options = (listOf(session) + model.availableSessions).filter { it.isNotEmpty() }.distinct()
 
     Column {
-        PorticoTopBar(title = "Courses for Exam", onBack = onBack)
+        MyIUSTTopBar(title = "Courses for Exam", onBack = onBack)
         StageScreen {
             if (tables != null) {
                 tables.tables.forEachIndexed { index, table ->

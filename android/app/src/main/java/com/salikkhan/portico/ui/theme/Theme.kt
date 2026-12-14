@@ -20,7 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * Portico's design language, taken from the stageshow kit.
+ * MyIUST's design language, taken from the stageshow kit.
  *
  * One neutral family for every surface, five inks and one accent. The accent is
  * spent on the thing being acted on; status colours only where status is the
@@ -205,7 +205,7 @@ object StageType {
 
 val LocalStage = staticCompositionLocalOf { LightStage }
 
-/** Read the design tokens anywhere below [PorticoTheme]. */
+/** Read the design tokens anywhere below [MyIUSTTheme]. */
 object Stage {
     val colors: StageColors
         @Composable get() = LocalStage.current
@@ -215,7 +215,7 @@ object Stage {
 }
 
 @Composable
-fun PorticoTheme(
+fun MyIUSTTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit,
 ) {

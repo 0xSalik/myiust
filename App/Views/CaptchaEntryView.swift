@@ -33,7 +33,7 @@ struct CaptchaEntryView: View {
                 } header: {
                     Text("Portal code")
                 } footer: {
-                    Text("Portico forwards this image untouched. Type the characters exactly as you see them. The code is single-use and is never stored.")
+                    Text("MyIUST forwards this image untouched. Type the characters exactly as you see them. The code is single-use and is never stored.")
                 }
 
                 if let context = challenge.contextLabel {

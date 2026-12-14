@@ -399,7 +399,7 @@ final class AppModel {
         await client.adoptCookies(cookies)
         do {
             guard try await client.restoreSession() else {
-                loginError = "The browser session could not be used by Portico. Try again, or use the portal page for this module."
+                loginError = "The browser session could not be used by MyIUST. Try again, or use the portal page for this module."
                 return false
             }
             await finishSignIn(remember: false, registrationNumber: "", password: "")
@@ -483,7 +483,7 @@ final class AppModel {
         selectedTab = .home
         message = AppMessage(
             title: "Demo mode",
-            message: "You are exploring Portico with fictional data. No portal session, credentials, or real student record is being used.",
+            message: "You are exploring MyIUST with fictional data. No portal session, credentials, or real student record is being used.",
             isError: false
         )
     }
