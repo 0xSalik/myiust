@@ -78,8 +78,9 @@ latest commits.
 
 - Native sign-in now completes the portal's invisible Google check before posting: a
   hidden bundled web view seeded with the native session cookies runs the portal page's
-  own script and supplies the generated token to the native post. The captcha image
-  request is blocked during that load so the code shown to the person stays valid, the
+  own script while the challenge loads, and supplies the generated token to the native
+  post. Harvesting before the code image is fetched keeps the shown code valid, captcha
+  image loads are blocked inside the harvest web view for the stale-token path, the
   token is used once and never stored, and a failed check stops before posting so the
   entered code is not consumed.
 - Captcha fields on both platforms use the regular system keyboard locked to ASCII with

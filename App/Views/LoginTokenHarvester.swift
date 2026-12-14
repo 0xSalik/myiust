@@ -1,5 +1,5 @@
 import Foundation
-import SwiftUI
+import UIKit
 import WebKit
 import PortalKit
 
@@ -13,27 +13,51 @@ import PortalKit
 /// filled. It never fills or submits the portal form, and it never sees
 /// the registration number, password, or image code typed in the app.
 ///
-/// Requests for the portal's captcha image are cancelled on purpose: the
-/// page would otherwise ask the server for a new image code, replacing
-/// the one already shown to the person typing it in the app.
+/// The harvester creates its own 1x1 web view (added to the key window
+/// only while a fetch runs) because the configuration must carry a
+/// content rule list before the web view exists: the rule blocks image
+/// loads whose URL contains "capcha". The navigation policy delegate
+/// cannot do that job. It governs frame navigations, and an `<img>` load
+/// is a subresource request that never reaches it. Letting the hidden
+/// page fetch the captcha image would ask the server for a new code,
+/// replacing the one already shown to the person in the app.
 ///
 /// Returns the token, an empty string when the page has no such field,
 /// or nil when the check did not finish in time. The token is returned
 /// to the caller for one sign-in post and is not stored or logged.
 @MainActor
 final class LoginTokenHarvester: NSObject, WKNavigationDelegate {
-    private weak var webView: WKWebView?
+    private var webView: WKWebView?
     private var continuation: CheckedContinuation<String?, Never>?
     private var pollTask: Task<Void, Never>?
     private var timeoutTask: Task<Void, Never>?
+    private let ruleListTask: Task<WKContentRuleList?, Never>
 
-    func attach(_ webView: WKWebView) {
-        webView.navigationDelegate = self
-        self.webView = webView
+    override init() {
+        ruleListTask = Task { @MainActor in
+            await withCheckedContinuation { (continuation: CheckedContinuation<WKContentRuleList?, Never>) in
+                guard let store = WKContentRuleListStore.default() else {
+                    continuation.resume(returning: nil)
+                    return
+                }
+                store.compileContentRuleList(
+                    forIdentifier: "myiust-block-portal-captcha",
+                    encodedContentRuleList: Self.blockingRulesJSON
+                ) { list, _ in
+                    continuation.resume(returning: list)
+                }
+            }
+        }
+        super.init()
     }
 
+    private static let blockingRulesJSON = """
+    [{"trigger":{"url-filter":"capcha","resource-type":["image"]},"action":{"type":"block"}}]
+    """
+
     func fetchToken(cookies: [StoredCookie], loginURL: URL) async -> String? {
-        guard let webView, continuation == nil else { return nil }
+        guard continuation == nil else { return nil }
+        guard let webView = await ensureWebView() else { return nil }
         await WebCookieBridge.sync(cookies, into: webView.configuration.websiteDataStore.httpCookieStore)
         guard continuation == nil else { return nil }
         return await withCheckedContinuation { continuation in
@@ -45,6 +69,64 @@ final class LoginTokenHarvester: NSObject, WKNavigationDelegate {
             }
             webView.load(URLRequest(url: loginURL))
         }
+    }
+
+    /// Removes the hidden web view. Call when the login screen goes away.
+    func destroy() {
+        pollTask?.cancel()
+        timeoutTask?.cancel()
+        continuation = nil
+        webView?.stopLoading()
+        webView?.removeFromSuperview()
+        webView = nil
+    }
+
+    private func ensureWebView() async -> WKWebView? {
+        if let webView { return webView }
+        // Wait briefly for the content rule list; creating the web view
+        // without it would lose the captcha-image block for its lifetime.
+        let rules = await withTimeout(seconds: 5) { await self.ruleListTask.value }
+        guard let window = Self.keyWindow() else { return nil }
+
+        let configuration = WKWebViewConfiguration()
+        configuration.websiteDataStore = .default()
+        configuration.defaultWebpagePreferences.allowsContentJavaScript = true
+        configuration.defaultWebpagePreferences.preferredContentMode = .desktop
+        if let rules, let rule = rules {
+            configuration.userContentController.add(rule)
+        }
+
+        let view = WKWebView(frame: CGRect(x: 0, y: 0, width: 1, height: 1), configuration: configuration)
+        view.customUserAgent = PortalSession.userAgent
+        view.navigationDelegate = self
+        view.isUserInteractionEnabled = false
+        view.accessibilityElementsHidden = true
+        window.addSubview(view)
+        webView = view
+        return view
+    }
+
+    private func withTimeout<T: Sendable>(
+        seconds: Double,
+        operation: @escaping @Sendable () async -> T
+    ) async -> T? {
+        await withTaskGroup(of: T?.self) { group in
+            group.addTask { await operation() }
+            group.addTask {
+                try? await Task.sleep(for: .seconds(seconds))
+                return nil
+            }
+            let first = await group.next() ?? nil
+            group.cancelAll()
+            return first
+        }
+    }
+
+    private static func keyWindow() -> UIWindow? {
+        UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .first { $0.activationState == .foregroundActive }?
+            .keyWindow
     }
 
     private func finish(with token: String?) {
@@ -90,8 +172,8 @@ final class LoginTokenHarvester: NSObject, WKNavigationDelegate {
     ) {
         let path = navigationAction.request.url?.path.lowercased() ?? ""
         if path.contains("capcha") {
-            // Do not let the page fetch a new image code; the app already
-            // shows the one bound to this session. See the type comment.
+            // Frame-level backstop. The content rule list above is what
+            // stops `<img>` subresource loads; see the type comment.
             decisionHandler(.cancel)
         } else {
             decisionHandler(.allow)
@@ -115,27 +197,5 @@ final class LoginTokenHarvester: NSObject, WKNavigationDelegate {
     ) {
         guard continuation != nil else { return }
         finish(with: nil)
-    }
-}
-
-/// The hidden web view the harvester drives. Kept 1x1 and hit-test free in
-/// the login screen so WebKit loads and runs the page scripts for real.
-struct LoginTokenWebView: UIViewRepresentable {
-    let harvester: LoginTokenHarvester
-
-    func makeUIView(context: Context) -> WKWebView {
-        let configuration = WKWebViewConfiguration()
-        configuration.websiteDataStore = .default()
-        configuration.defaultWebpagePreferences.allowsContentJavaScript = true
-        configuration.defaultWebpagePreferences.preferredContentMode = .desktop
-
-        let webView = WKWebView(frame: .zero, configuration: configuration)
-        webView.customUserAgent = PortalSession.userAgent
-        harvester.attach(webView)
-        return webView
-    }
-
-    func updateUIView(_ webView: WKWebView, context: Context) {
-        harvester.attach(webView)
     }
 }

@@ -144,17 +144,11 @@ struct LoginView: View {
                     .foregroundStyle(.secondary)
             }
         }
-        // The hidden web view below runs the portal page's own invisible
-        // Google check at sign-in time, seeded with the native session
-        // cookies. It only supplies the generated token; credentials and
-        // the image code stay in the native fields above.
-        .overlay(alignment: .topLeading) {
-            LoginTokenWebView(harvester: tokenHarvester)
-                .frame(width: 1, height: 1)
-                .opacity(0.01)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-        }
+        // The harvester attaches its own hidden web view to the window
+        // while it runs the portal page's invisible Google check. It only
+        // supplies the generated token; credentials and the image code
+        // stay in the native fields above.
+        .onDisappear { tokenHarvester.destroy() }
         .task {
             let harvester = tokenHarvester
             model.loginBrowserTokenProvider = { @MainActor in

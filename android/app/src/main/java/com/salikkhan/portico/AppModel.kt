@@ -91,6 +91,13 @@ class AppModel(application: Application) : AndroidViewModel(application) {
      * check could not finish. The token is never stored.
      */
     var loginBrowserTokenProvider: (suspend () -> String?)? = null
+
+    /** Token harvested while the login challenge loads, and when. */
+    private var loginBrowserToken: String? = null
+    private var loginBrowserTokenAtMillis: Long = 0L
+
+    /** Google tokens live about two minutes; stay well inside that. */
+    private val browserTokenFreshMs = 90_000L
     private var didStart = false
     private var startJob: Job? = null
     private var didLoadRememberedCredentials = false
@@ -313,6 +320,18 @@ class AppModel(application: Application) : AndroidViewModel(application) {
     suspend fun refreshLoginChallenge() {
         isLoadingChallenge = true
         try {
+            loginBrowserToken = null
+            loginBrowserTokenAtMillis = 0L
+            // Run the portal's invisible browser check BEFORE fetching the
+            // challenge. Loading the login page (and any image it
+            // references) can make the server replace the expected image
+            // code, so the image fetched for display afterwards must be
+            // the last one. The harvested token rides along with the
+            // sign-in post.
+            loginBrowserTokenProvider?.invoke()?.let { token ->
+                loginBrowserToken = token
+                loginBrowserTokenAtMillis = System.currentTimeMillis()
+            }
             loginChallenge = client.loginChallenge()
             loginChallengeGeneration++
         } catch (error: CancellationException) {
@@ -357,23 +376,38 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         loginError = null
         try {
             // The portal page generates its invisible Google token with its
-            // own script. A plain HTTP post sends that field empty and the
-            // portal turns the sign-in away without blaming the image code,
-            // so the login screen's bundled web view runs the page script
-            // first. If the check cannot finish, stop before posting: the
-            // human-entered code has not been consumed and can be retried
-            // as it stands. With no provider wired (tests, previews) the
-            // post proceeds exactly as before.
+            // own script, harvested while the challenge loaded. A plain
+            // HTTP post sends that field empty and the portal turns the
+            // sign-in away without blaming the image code. Reuse the
+            // harvested token while it is fresh so nothing loads the
+            // portal page between the code image being shown and this
+            // post. If it has gone stale, harvest a fresh one now; the
+            // harvest web view blocks captcha image loads, so the entered
+            // code stays the expected one. If the check cannot finish,
+            // stop before posting: the code has not been consumed and can
+            // be retried as it stands. With no provider wired (tests,
+            // previews) the post proceeds exactly as before.
             var browserToken: String? = null
             if (challenge.hasBrowserVerification) {
                 val provider = loginBrowserTokenProvider
                 if (provider != null) {
-                    val token = provider()
-                    if (token == null) {
-                        loginError = PortalError.BrowserVerificationRequired.message
-                        return false
+                    val fresh = loginBrowserTokenAtMillis > 0L &&
+                        System.currentTimeMillis() - loginBrowserTokenAtMillis < browserTokenFreshMs
+                    if (fresh) {
+                        browserToken = loginBrowserToken?.ifEmpty { null }
+                    } else {
+                        val token = provider()
+                        if (token == null) {
+                            loginError = PortalError.BrowserVerificationRequired.message
+                            return false
+                        }
+                        browserToken = token.ifEmpty { null }
+                        loginBrowserToken = token
+                        loginBrowserTokenAtMillis = System.currentTimeMillis()
                     }
-                    browserToken = token.ifEmpty { null }
+                    // Single-use: never reuse a token across attempts.
+                    loginBrowserToken = null
+                    loginBrowserTokenAtMillis = 0L
                 }
             }
             client.signIn(registration, password, code, challenge, remember, browserToken)

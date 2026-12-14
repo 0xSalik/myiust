@@ -70,8 +70,6 @@ import kotlinx.coroutines.launch
  */
 @Composable
 fun LoginScreen(model: AppModel) {
-    LaunchedEffect(Unit) { model.prepareLogin() }
-
     var registration by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var captcha by remember { mutableStateOf("") }
@@ -82,6 +80,8 @@ fun LoginScreen(model: AppModel) {
     val challenge = model.loginChallenge
     val tokenHarvester = remember { LoginTokenHarvester() }
     val tokenContext = LocalContext.current
+    // Wire the browser-check provider before prepareLogin runs, so the
+    // challenge load can harvest its token before fetching the code image.
     DisposableEffect(Unit) {
         model.loginBrowserTokenProvider = {
             tokenHarvester.fetchToken(
@@ -95,6 +95,7 @@ fun LoginScreen(model: AppModel) {
             tokenHarvester.destroy()
         }
     }
+    LaunchedEffect(Unit) { model.prepareLogin() }
 
     LaunchedEffect(model.rememberedRegistration, model.hasRememberedCredentials) {
         if (model.hasRememberedCredentials) {
