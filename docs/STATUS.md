@@ -76,16 +76,26 @@ latest commits.
   the APK checksum and package, and hand off to the system installer. Prompt choices are
   stored per version or forever.
 
+- Native sign-in now completes the portal's invisible Google check before posting: a
+  hidden bundled web view seeded with the native session cookies runs the portal page's
+  own script and supplies the generated token to the native post. The captcha image
+  request is blocked during that load so the code shown to the person stays valid, the
+  token is used once and never stored, and a failed check stops before posting so the
+  entered code is not consumed.
+- Captcha fields on both platforms use the regular system keyboard locked to ASCII with
+  capitalization and autocorrection off and printable-ASCII filtering. The in-app custom
+  keypads are gone.
+
 ### Automated tests
 
 | Suite | Result |
 |---|---|---|
-| PortalKit `swift test` | 45 tests, 0 failures |
+| PortalKit `swift test` | 46 tests, 0 failures |
 | MyIUST UI tests | 10 tests, 0 failures: demo results captcha, attendance + profile, services/Awards, Cancel Bus warning, Cancel Hostel warning, native service form + submission confirmation, day-by-day attendance, native instructions + documents, native form captcha image, live portal web fallback |
 | Debug builds | iPhone 17 Pro / iOS 26.5 and iPad Pro 11-inch (M5) / iOS 26.5 succeed |
 | Release build | `generic/platform=iOS` Release build succeeds with code signing disabled; packaged as `dist/MyIUST-1.0.0.ipa` |
 | Demo exclusion | Release binary contains no demo entry-point text, demo student data, `DemoData`, or `MockPortalClient` symbols |
-| Android parser/session tests | `:app:testDebugUnitTest` — 43 tests, 0 failures |
+| Android parser/session tests | `:app:testDebugUnitTest` — 44 tests, 0 failures |
 | Android Compose UI tests | `:app:connectedDebugAndroidTest` — 10 tests, 0 failures on API 37 |
 | Android lint | `:app:lintDebug` — 0 errors, 5 warnings (4 dependency-update notices, 1 versioned adaptive-icon folder notice) |
 | Android release fixture exclusion | No preview/test fixture strings in the release APK |
@@ -101,7 +111,7 @@ web-fallback smoke test, which uses `-reset` to clear the Keychain and
 
 The Android Compose UI suite uses fictional state built in `androidTest` only. It covers
 signed-in navigation and screenshots, confirmation dialogs for write services, the
-destructive Cancel Bus warning, and ASCII captcha keypad input/backspace. Test fixtures are
+destructive Cancel Bus warning, and the ASCII-locked system captcha field. Test fixtures are
 not packaged into the app or release APK.
 
 ## Safety status
@@ -156,13 +166,15 @@ make run SIMULATOR="iPad Pro 11-inch (M5)" SIMULATOR_OS="26.5"
 
 ## Next steps (optional)
 
-1. Have the user perform one live native sign-in with their own account and captcha to
-   determine reCAPTCHA enforcement. If it fails, keep the web fallback primary and record
-   the exact failure message.
+1. Have the user perform one live native sign-in with their own account and captcha. The
+   app now runs the portal's invisible Google check in a hidden bundled web view before
+   posting. If it fails, record the exact failure message and keep the web fallback
+   primary.
 2. Re-test Awards and Courses for Exam with a fresh live session; resolve the 301 before
    the challenge page.
 3. Perform the same live human test on Android: fresh captcha native sign-in, then Awards
-   and Courses for Exam. If reCAPTCHA blocks native login, keep the WebView fallback primary.
+   and Courses for Exam. If the browser check blocks native login, keep the WebView
+   fallback primary.
 4. Consider a more detailed portal-form review screen if native write flows are ever added.
    The current apps deliberately have none.
 5. Add screenshots to the README if a stable screenshot hosting location is chosen. Do not

@@ -57,20 +57,17 @@ public final class LivePortalClient: PortalClient, Sendable {
         password: String,
         captcha: String,
         challenge: LoginChallenge,
-        remember: Bool = false
+        remember: Bool = false,
+        browserToken: String? = nil
     ) async throws {
-        var values = [
-            challenge.registrationFieldName: registrationNumber,
-            challenge.passwordFieldName: password,
-            challenge.captchaFieldName: captcha
-        ]
-        if remember, let rememberFieldName = challenge.rememberFieldName {
-            let value = challenge.rememberValue ?? ""
-            values[rememberFieldName] = value.isEmpty ? "on" : value
-        }
-        if let recaptchaFieldName = challenge.recaptchaFieldName {
-            values[recaptchaFieldName] = challenge.pageState.hiddenFields[recaptchaFieldName] ?? ""
-        }
+        let values = Self.loginFieldValues(
+            challenge: challenge,
+            registrationNumber: registrationNumber,
+            password: password,
+            captcha: captcha,
+            remember: remember,
+            browserToken: browserToken
+        )
         let fields = PostBack.body(
             pageState: challenge.pageState,
             values: values,
@@ -105,6 +102,37 @@ public final class LivePortalClient: PortalClient, Sendable {
         if response.statusCode == 403 || response.statusCode == 401 {
             throw PortalError.invalidCredentials
         }
+    }
+
+    /// The fields a portal browser would post for sign-in. The invisible
+    /// reCAPTCHA field is filled by the portal page's own Google script; an
+    /// HTTP client cannot run that script, so the app harvests the token the
+    /// script generated in its bundled web view and passes it in here. The
+    /// token is used once for this post and never stored or logged.
+    static func loginFieldValues(
+        challenge: LoginChallenge,
+        registrationNumber: String,
+        password: String,
+        captcha: String,
+        remember: Bool,
+        browserToken: String?
+    ) -> [String: String] {
+        var values = [
+            challenge.registrationFieldName: registrationNumber,
+            challenge.passwordFieldName: password,
+            challenge.captchaFieldName: captcha
+        ]
+        if remember, let rememberFieldName = challenge.rememberFieldName {
+            let value = challenge.rememberValue ?? ""
+            values[rememberFieldName] = value.isEmpty ? "on" : value
+        }
+        if let recaptchaFieldName = challenge.recaptchaFieldName {
+            let harvested = browserToken?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            values[recaptchaFieldName] = harvested.isEmpty
+                ? challenge.pageState.hiddenFields[recaptchaFieldName] ?? ""
+                : harvested
+        }
+        return values
     }
 
     public func restoreSession() async throws -> Bool {

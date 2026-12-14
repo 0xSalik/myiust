@@ -262,7 +262,7 @@ class PorticoUiTest {
     }
 
     @Test
-    fun captchaKeypadAcceptsAsciiCharactersAndBackspace() {
+    fun captchaFieldAcceptsAsciiCharactersAndClear() {
         val code = mutableStateOf("")
         compose.setContent {
             MyIUSTTheme {
@@ -274,14 +274,14 @@ class PorticoUiTest {
             }
         }
 
-        compose.onNodeWithText("A").performClick()
-        compose.onNodeWithText("7").performClick()
+        val field = compose.onNodeWithContentDescription("Captcha code")
+        // The system keyboard field drops anything that is not printable
+        // ASCII, so a non-English IME character or a space cannot enter
+        // the code the portal expects.
+        field.performTextInput("Aé 7")
         compose.runOnIdle { assertEquals("A7", code.value) }
 
-        compose.onNodeWithContentDescription("Backspace").performClick()
-        compose.runOnIdle { assertEquals("A", code.value) }
-
-        compose.onNodeWithText("Clear").performClick()
+        field.performTextClearance()
         compose.runOnIdle { assertEquals("", code.value) }
     }
 

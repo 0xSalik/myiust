@@ -18,7 +18,8 @@ public final class MockPortalClient: PortalClient, Sendable {
         password: String,
         captcha: String,
         challenge: LoginChallenge,
-        remember: Bool = false
+        remember: Bool = false,
+        browserToken: String? = nil
     ) async throws {
         guard !registrationNumber.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw PortalError.invalidCredentials

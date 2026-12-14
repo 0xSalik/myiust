@@ -60,18 +60,16 @@ class LivePortalClient(
         captcha: String,
         challenge: LoginChallenge,
         remember: Boolean = false,
+        browserToken: String? = null,
     ) {
-        val values = linkedMapOf(
-            challenge.registrationFieldName to registrationNumber,
-            challenge.passwordFieldName to password,
-            challenge.captchaFieldName to captcha,
+        val values = loginValues(
+            registrationNumber = registrationNumber,
+            password = password,
+            captcha = captcha,
+            challenge = challenge,
+            remember = remember,
+            browserToken = browserToken,
         )
-        if (remember && challenge.rememberFieldName != null) {
-            values[challenge.rememberFieldName] = challenge.rememberValue?.ifEmpty { "on" } ?: "on"
-        }
-        challenge.recaptchaFieldName?.let { field ->
-            values[field] = challenge.pageState.hiddenFields[field] ?: ""
-        }
         val fields = PostBack.body(
             pageState = challenge.pageState,
             values = values,
@@ -452,6 +450,39 @@ class LivePortalClient(
     }
 
     companion object {
+        /**
+         * The fields a portal browser would post for sign-in. The invisible
+         * reCAPTCHA field is filled by the portal page's own Google script;
+         * an HTTP client cannot run that script, so the app harvests the
+         * token the script generated in its bundled web view and passes it
+         * in here. The token is used once for this post and never stored
+         * or logged (tests assert on field presence, never on a token).
+         */
+        fun loginValues(
+            registrationNumber: String,
+            password: String,
+            captcha: String,
+            challenge: LoginChallenge,
+            remember: Boolean,
+            browserToken: String?,
+        ): LinkedHashMap<String, String> {
+            val values = linkedMapOf(
+                challenge.registrationFieldName to registrationNumber,
+                challenge.passwordFieldName to password,
+                challenge.captchaFieldName to captcha,
+            )
+            if (remember && challenge.rememberFieldName != null) {
+                values[challenge.rememberFieldName] = challenge.rememberValue?.ifEmpty { "on" } ?: "on"
+            }
+            challenge.recaptchaFieldName?.let { field ->
+                val harvested = browserToken?.trim().orEmpty()
+                values[field] = harvested.ifEmpty {
+                    challenge.pageState.hiddenFields[field] ?: ""
+                }
+            }
+            return values
+        }
+
         /** The portal serves the same page with and without `.aspx`. */
         fun sameService(requested: String, final: String): Boolean {
             fun normalise(value: String): String {

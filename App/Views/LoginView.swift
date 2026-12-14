@@ -12,6 +12,7 @@ struct LoginView: View {
     @State private var showWebSignIn = false
     @State private var captchaFocused = false
     @State private var loginAttemptFailed = false
+    @State private var tokenHarvester = LoginTokenHarvester()
     @FocusState private var focusedField: Field?
 
     private enum Field {
@@ -82,7 +83,7 @@ struct LoginView: View {
             } header: {
                 Text("Portal code")
             } footer: {
-                Text("MyIUST never reads, solves, or remembers the code. The ASCII keypad below the field avoids device keyboard languages, autocorrection, and simulator hardware-keyboard shortcuts.")
+                Text("MyIUST never reads, solves, or remembers the code. The field uses the regular keyboard locked to ASCII, with autocorrection off, so the code goes in exactly as shown.")
             }
 
             Section {
@@ -108,7 +109,7 @@ struct LoginView: View {
                 }
 
                 if loginAttemptFailed, model.loginChallenge?.hasBrowserVerification == true {
-                    Text("The portal also runs an invisible Google reCAPTCHA check. If native sign-in keeps failing, use the portal sign-in page below; it is the reliable path.")
+                    Text("The portal also runs an invisible Google check. MyIUST runs that check in the portal page inside this app right before signing in; your password is not entered there. If sign-in keeps failing, the portal sign-in page below is the other reliable path.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
@@ -143,7 +144,25 @@ struct LoginView: View {
                     .foregroundStyle(.secondary)
             }
         }
+        // The hidden web view below runs the portal page's own invisible
+        // Google check at sign-in time, seeded with the native session
+        // cookies. It only supplies the generated token; credentials and
+        // the image code stay in the native fields above.
+        .overlay(alignment: .topLeading) {
+            LoginTokenWebView(harvester: tokenHarvester)
+                .frame(width: 1, height: 1)
+                .opacity(0.01)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
         .task {
+            let harvester = tokenHarvester
+            model.loginBrowserTokenProvider = { @MainActor in
+                await harvester.fetchToken(
+                    cookies: await model.portalCookies(),
+                    loginURL: model.portalLoginURL
+                )
+            }
             await model.prepareLogin()
             if registration.isEmpty { registration = model.rememberedRegistration }
             if password.isEmpty { password = model.rememberedPassword }

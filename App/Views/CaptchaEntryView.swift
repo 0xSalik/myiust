@@ -51,7 +51,7 @@ struct CaptchaEntryView: View {
                     )
                     .frame(minHeight: 24)
                 } footer: {
-                    Text("The ASCII keypad below the field is always available. It avoids device keyboard languages, autocorrection, and simulator hardware-keyboard shortcuts.")
+                    Text("The regular keyboard is used, locked to ASCII with autocorrection off, so the code goes in exactly as shown.")
                 }
 
                 Section {

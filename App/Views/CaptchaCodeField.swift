@@ -1,14 +1,31 @@
 import SwiftUI
 import UIKit
 
-/// A captcha field with a fixed ASCII keypad. Captcha entry must not depend on
-/// the device's active keyboard language, hardware-keyboard shortcuts, or
-/// autocorrection. The field still accepts paste and a physical keyboard.
+/// A captcha field backed by the normal system keyboard.
+///
+/// The early versions of this field used a plain SwiftUI text field and
+/// people typing with a non-English keyboard active got non-ASCII
+/// characters (and autocorrected ones) into the code, so the portal
+/// rejected it. A custom on-screen keypad was built to dodge that, at the
+/// cost of an unfamiliar keyboard everywhere.
+///
+/// The system keyboard stays, with the actual problem fixed at the field
+/// level instead:
+/// - `.asciiCapable` asks iOS for an ASCII keyboard whatever language is
+///   active, so letters and digits come out as typed.
+/// - Autocapitalization, autocorrection, smart quotes/dashes and spell
+///   checking are off, so nothing rewrites the code.
+/// - Editing keeps only printable ASCII characters, so a stray character
+///   from a hardware keyboard or an IME cannot slip through.
 struct CaptchaCodeField: UIViewRepresentable {
     @Binding var text: String
     @Binding var isFocused: Bool
     var placeholder = "Characters in the image"
     var onSubmit: (() -> Void)?
+
+    /// Portal codes are short; 16 leaves generous room without a cap that
+    /// could ever truncate a real code.
+    static let maximumLength = 16
 
     func makeCoordinator() -> Coordinator {
         Coordinator(self)
@@ -35,17 +52,8 @@ struct CaptchaCodeField: UIViewRepresentable {
         field.returnKeyType = .go
         field.clearButtonMode = .whileEditing
         field.accessibilityLabel = "Portal code"
-        field.accessibilityHint = "Type the characters exactly as they appear in the image. The on-screen keypad is always ASCII."
+        field.accessibilityHint = "Type the characters exactly as they appear in the image."
         field.accessibilityIdentifier = "captcha.code"
-
-        let keyboard = CaptchaKeyboardView()
-        keyboard.onInsert = { [weak field] character in
-            field?.insertText(character)
-        }
-        keyboard.onDelete = { [weak field] in
-            field?.deleteBackward()
-        }
-        field.inputView = keyboard
 
         let toolbar = UIToolbar(frame: CGRect(x: 0, y: 0, width: 0, height: 44))
         toolbar.items = [
@@ -81,6 +89,12 @@ struct CaptchaCodeField: UIViewRepresentable {
         }
     }
 
+    /// Printable ASCII only: the portal code alphabet, with no spaces and
+    /// nothing a non-English IME or autocorrection could substitute.
+    static func sanitized(_ value: String) -> String {
+        String(value.filter { $0.isASCII && !$0.isWhitespace }.prefix(maximumLength))
+    }
+
     @MainActor
     final class Coordinator: NSObject, UITextFieldDelegate {
         var parent: CaptchaCodeField
@@ -91,7 +105,15 @@ struct CaptchaCodeField: UIViewRepresentable {
         }
 
         @objc func textChanged(_ field: UITextField) {
-            parent.text = field.text ?? ""
+            let cleaned = CaptchaCodeField.sanitized(field.text ?? "")
+            if field.text != cleaned {
+                field.text = cleaned
+                field.selectedTextRange = field.textRange(
+                    from: field.endOfDocument,
+                    to: field.endOfDocument
+                )
+            }
+            parent.text = cleaned
         }
 
         @objc func done() {
@@ -113,131 +135,5 @@ struct CaptchaCodeField: UIViewRepresentable {
             parent.onSubmit?()
             return false
         }
-    }
-}
-
-/// A deliberately small ASCII keypad. It is an input view rather than a
-/// replacement for the text field, so paste, selection, and hardware keyboards
-/// continue to work.
-@MainActor
-final class CaptchaKeyboardView: UIInputView {
-    var onInsert: ((String) -> Void)?
-    var onDelete: (() -> Void)?
-
-    private var isUppercase = true
-    private var letterButtons: [UIButton] = []
-    private let shiftButton = UIButton(type: .system)
-
-    init() {
-        super.init(frame: CGRect(x: 0, y: 0, width: 0, height: 230), inputViewStyle: .keyboard)
-        allowsSelfSizing = true
-        setup()
-    }
-
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) has not been implemented")
-    }
-
-    private func setup() {
-        let rows = [
-            ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"],
-            ["Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P"],
-            ["A", "S", "D", "F", "G", "H", "J", "K", "L"],
-            ["Z", "X", "C", "V", "B", "N", "M"]
-        ]
-
-        let stack = UIStackView()
-        stack.axis = .vertical
-        stack.spacing = 5
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(stack)
-
-        for (index, row) in rows.enumerated() {
-            let rowStack = UIStackView()
-            rowStack.axis = .horizontal
-            rowStack.spacing = 5
-            rowStack.distribution = .fillEqually
-
-            if index == rows.count - 1 {
-                configureShiftButton()
-                rowStack.addArrangedSubview(shiftButton)
-            }
-
-            for title in row {
-                let button = keyButton(title: title, accessibilityLabel: title)
-                if title.count == 1, title.first?.isLetter == true {
-                    letterButtons.append(button)
-                }
-                button.addAction(
-                    UIAction { [weak self] _ in self?.insert(title) },
-                    for: .touchUpInside
-                )
-                rowStack.addArrangedSubview(button)
-            }
-
-            if index == rows.count - 1 {
-                let delete = keyButton(title: "⌫", accessibilityLabel: "Backspace")
-                delete.addAction(
-                    UIAction { [weak self] _ in self?.onDelete?() },
-                    for: .touchUpInside
-                )
-                rowStack.addArrangedSubview(delete)
-            }
-
-            stack.addArrangedSubview(rowStack)
-        }
-
-        NSLayoutConstraint.activate([
-            stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 6),
-            stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -6),
-            stack.topAnchor.constraint(equalTo: topAnchor, constant: 6),
-            stack.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -6)
-        ])
-        updateLetterTitles()
-    }
-
-    private func configureShiftButton() {
-        shiftButton.setTitle("⇧", for: .normal)
-        shiftButton.titleLabel?.font = .preferredFont(forTextStyle: .title3)
-        shiftButton.setTitleColor(.label, for: .normal)
-        shiftButton.backgroundColor = .tertiarySystemFill
-        shiftButton.layer.cornerRadius = 6
-        shiftButton.accessibilityLabel = "Shift"
-        shiftButton.accessibilityHint = "Switches the letter keys between uppercase and lowercase."
-        shiftButton.addAction(
-            UIAction { [weak self] _ in
-                guard let self else { return }
-                isUppercase.toggle()
-                updateLetterTitles()
-                UIAccessibility.post(notification: .announcement, argument: isUppercase ? "Uppercase" : "Lowercase")
-            },
-            for: .touchUpInside
-        )
-    }
-
-    private func keyButton(title: String, accessibilityLabel: String) -> UIButton {
-        let button = UIButton(type: .system)
-        button.setTitle(title, for: .normal)
-        button.titleLabel?.font = .preferredFont(forTextStyle: .title3)
-        button.titleLabel?.adjustsFontForContentSizeCategory = true
-        button.setTitleColor(.label, for: .normal)
-        button.backgroundColor = .secondarySystemFill
-        button.layer.cornerRadius = 6
-        button.accessibilityLabel = accessibilityLabel
-        return button
-    }
-
-    private func updateLetterTitles() {
-        for button in letterButtons {
-            guard let current = button.title(for: .normal) else { continue }
-            let title = isUppercase ? current.uppercased() : current.lowercased()
-            button.setTitle(title, for: .normal)
-        }
-        shiftButton.accessibilityValue = isUppercase ? "Uppercase" : "Lowercase"
-    }
-
-    private func insert(_ character: String) {
-        let value = isUppercase ? character.uppercased() : character.lowercased()
-        onInsert?(value)
     }
 }

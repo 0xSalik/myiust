@@ -13,7 +13,7 @@ DESTINATION   := platform=iOS Simulator,name=$(SIMULATOR),OS=$(SIMULATOR_OS)
 DERIVED_DATA  := .build/DerivedData
 RELEASE_DATA  := .build/ReleaseDerivedData
 BUNDLE_ID     := com.salikkhan.portico
-VERSION       := 1.1.2
+VERSION       := 1.1.3
 APP           := $(DERIVED_DATA)/Build/Products/Debug-iphonesimulator/MyIUST.app
 RELEASE_APP   := $(RELEASE_DATA)/Build/Products/Release-iphoneos/MyIUST.app
 DIST          := dist

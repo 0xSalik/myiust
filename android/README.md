@@ -72,7 +72,7 @@ Release asset verification:
 
 ## What is native
 
-- Login page parsing, captcha image display, and a self-contained ASCII keypad
+- Login page parsing, captcha image display, and a system keyboard locked to ASCII
   (the image itself is untouched)
 - Dashboard/profile
 - Attendance by course and month, with the portal's day-by-day grid — the weekday
@@ -89,7 +89,7 @@ Release asset verification:
   lists the values being sent. Passwords are never echoed back. A form that needs
   a file upload points at the official page instead.
 - Forms that ask for an image code show the portal's captcha untouched and use
-  the same ASCII keypad.
+  the same ASCII-locked system keyboard field.
 - Settings, cache clearing, and sign-out
 
 ## Fallback WebView
@@ -156,7 +156,7 @@ Validated on **2026-11-23** with Android Studio's JBR 25 on the
 | Check | Result |
 |---|---|
 | Debug and release builds | `:app:assembleDebug` and `:app:assembleRelease` succeed |
-| Parser/session unit tests | `:app:testDebugUnitTest` — 43 tests, 0 failures |
+| Parser/session unit tests | `:app:testDebugUnitTest` — 44 tests, 0 failures |
 | Compose UI tests | `:app:connectedDebugAndroidTest` — 10 tests, 0 failures |
 | Lint | `:app:lintDebug` — 0 errors, 5 warnings (4 dependency-update notices, 1 adaptive-icon folder notice) |
 | Runtime | Debug APK installs and launches; live login captcha renders; WebView fallback renders the official login page |
@@ -174,7 +174,7 @@ buttons, captcha forms, instructions and documents).
 The Compose tests cover the login screen, signed-in navigation and screenshots
 for every major screen, tapping a month into its day-by-day grid, native form
 rendering and submission confirmation, destructive Cancel Bus and Cancel Hostel
-warnings, the read-only portal page, and ASCII captcha keypad input/backspace. Their fictional state lives only in
+warnings, the read-only portal page, and the ASCII-locked system captcha field. Their fictional state lives only in
 `app/src/androidTest`; it is never packaged into the app or release APK. Screenshot
 files are written to the app-specific external directory and are not committed.
 
@@ -211,9 +211,10 @@ mode; the release build contains no preview state, test harness, or test screens
 outputs are ignored by git.
 
 Live native sign-in still requires a human to enter a fresh portal captcha. The
-emulator has no real account data. reCAPTCHA enforcement, live Awards / Courses
-for Exam captchas, and destructive write flows must be verified by a human with
-their own account.
+emulator has no real account data. The invisible Google check now runs inside the
+app before the native post, and a live sign-in must still confirm it end to end.
+Live Awards / Courses for Exam captchas, and destructive write flows must be
+verified by a human with their own account.
 
 ## Layout
 

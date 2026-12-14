@@ -189,6 +189,12 @@ final class AppModel {
     var resultsError: String?
     var receiptError: String?
 
+    /// Fetches the portal's invisible browser-check token from the bundled
+    /// web view. Set by the login screen, which owns the web view. Returns
+    /// an empty string when the page has no such field, and nil when the
+    /// check could not finish. The token is never stored.
+    @ObservationIgnored var loginBrowserTokenProvider: (@MainActor () async -> String?)?
+
     @ObservationIgnored private let defaults = UserDefaults.standard
     @ObservationIgnored private var cache: SnapshotCache?
     @ObservationIgnored private var didStart = false
@@ -364,13 +370,30 @@ final class AppModel {
         loginError = nil
         defer { isLoadingLogin = false }
 
+        // The portal page generates its invisible Google token with its own
+        // script. A plain HTTP post sends that field empty and the portal
+        // turns the sign-in away without blaming the image code, so the
+        // login screen's bundled web view runs the page script first. If
+        // the check cannot finish, stop before posting: the human-entered
+        // code has not been consumed and can be retried as it stands.
+        var browserToken: String?
+        if challenge.hasBrowserVerification, !client.isDemo {
+            guard let provider = loginBrowserTokenProvider,
+                  let token = await provider() else {
+                loginError = PortalError.browserVerificationRequired.errorDescription
+                return false
+            }
+            browserToken = token.isEmpty ? nil : token
+        }
+
         do {
             try await client.signIn(
                 registrationNumber: registrationNumber.trimmingCharacters(in: .whitespacesAndNewlines),
                 password: password,
                 captcha: captcha.trimmingCharacters(in: .whitespacesAndNewlines),
                 challenge: challenge,
-                remember: remember
+                remember: remember,
+                browserToken: browserToken
             )
             await finishSignIn(
                 remember: remember,

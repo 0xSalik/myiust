@@ -83,6 +83,14 @@ class AppModel(application: Application) : AndroidViewModel(application) {
     private val webCookies = WebCookieBridge(application)
 
     private var client: LivePortalClient = LivePortalClient(PortalSession(vault = vault))
+
+    /**
+     * Fetches the portal's invisible browser-check token from the bundled
+     * web view. Set by the login screen, which owns the web view. Returns
+     * an empty string when the page has no such field, and null when the
+     * check could not finish. The token is never stored.
+     */
+    var loginBrowserTokenProvider: (suspend () -> String?)? = null
     private var didStart = false
     private var startJob: Job? = null
     private var didLoadRememberedCredentials = false
@@ -348,7 +356,27 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         isLoadingLogin = true
         loginError = null
         try {
-            client.signIn(registration, password, code, challenge, remember)
+            // The portal page generates its invisible Google token with its
+            // own script. A plain HTTP post sends that field empty and the
+            // portal turns the sign-in away without blaming the image code,
+            // so the login screen's bundled web view runs the page script
+            // first. If the check cannot finish, stop before posting: the
+            // human-entered code has not been consumed and can be retried
+            // as it stands. With no provider wired (tests, previews) the
+            // post proceeds exactly as before.
+            var browserToken: String? = null
+            if (challenge.hasBrowserVerification) {
+                val provider = loginBrowserTokenProvider
+                if (provider != null) {
+                    val token = provider()
+                    if (token == null) {
+                        loginError = PortalError.BrowserVerificationRequired.message
+                        return false
+                    }
+                    browserToken = token.ifEmpty { null }
+                }
+            }
+            client.signIn(registration, password, code, challenge, remember, browserToken)
             finishSignIn(remember, registration, password)
             return true
         } catch (error: CancellationException) {

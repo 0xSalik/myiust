@@ -321,7 +321,7 @@ demo restores the live session from the Keychain if one is still valid.
 | Expired session during a request | Clear in-memory session data, show “Session ended” once, return to sign-in |
 | Wrong captcha | Keep captcha sheet open, explain, fetch a fresh image |
 | Wrong credentials | Explain; fetch a fresh login captcha |
-| Invisible reCAPTCHA rejection | Explain that the native request cannot complete browser verification; point to the official portal sign-in page |
+| Invisible browser check cannot finish | Stop before posting, keep the entered image code for a retry, and point to the official portal sign-in page |
 | Portal busy / 5xx | Non-destructive message with a retry path |
 | Parse change | “Could not read the … page. The portal may have changed.” with retry |
 | Network failure | “Could not reach the portal. Check your connection.” |

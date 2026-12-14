@@ -28,6 +28,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -48,6 +50,8 @@ import com.salikkhan.portico.AppModel
 import com.salikkhan.portico.data.CookieJar
 import com.salikkhan.portico.data.LoginChallenge
 import com.salikkhan.portico.ui.components.CaptchaCodeField
+import com.salikkhan.portico.ui.components.HiddenLoginTokenWebView
+import com.salikkhan.portico.ui.components.LoginTokenHarvester
 import com.salikkhan.portico.ui.components.PortalWebScreen
 import com.salikkhan.portico.ui.components.StageButton
 import com.salikkhan.portico.ui.components.StageCard
@@ -58,8 +62,11 @@ import com.salikkhan.portico.ui.theme.Stage
 import kotlinx.coroutines.launch
 
 /**
- * Sign in. The portal's own image stays untouched; the code is typed with the
- * ASCII keypad so the device keyboard cannot change it.
+ * Sign in. The portal's own image stays untouched; the code is typed on the
+ * regular keyboard locked to ASCII so keyboard language or autocorrect
+ * cannot change it. Right before posting, a hidden web view runs the
+ * portal page's own invisible Google check and supplies its token; the
+ * password and image code never enter that page.
  */
 @Composable
 fun LoginScreen(model: AppModel) {
@@ -73,6 +80,21 @@ fun LoginScreen(model: AppModel) {
     var showWebSignIn by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val challenge = model.loginChallenge
+    val tokenHarvester = remember { LoginTokenHarvester() }
+    val tokenContext = LocalContext.current
+    DisposableEffect(Unit) {
+        model.loginBrowserTokenProvider = {
+            tokenHarvester.fetchToken(
+                tokenContext,
+                model.portalCookies(),
+                model.portalLoginURL,
+            )
+        }
+        onDispose {
+            model.loginBrowserTokenProvider = null
+            tokenHarvester.destroy()
+        }
+    }
 
     LaunchedEffect(model.rememberedRegistration, model.hasRememberedCredentials) {
         if (model.hasRememberedCredentials) {
@@ -265,8 +287,8 @@ fun LoginScreen(model: AppModel) {
                     if (challenge?.hasBrowserVerification == true) {
                         Spacer(Modifier.height(Stage.space.md))
                         StageMessage(
-                            title = "Browser check may be required",
-                            body = "The portal includes Google reCAPTCHA. If it refuses the image code, use the portal sign-in page so the browser check can run.",
+                            title = "Browser check included",
+                            body = "The portal includes an invisible Google check. MyIUST runs that check in the portal page inside this app right before signing in; your password is not entered there. If sign-in keeps failing, the official portal page below is the other reliable path.",
                             tone = StageTone.Warn,
                             icon = Icons.Filled.Lock,
                         )
@@ -311,6 +333,15 @@ fun LoginScreen(model: AppModel) {
                 modifier = Modifier.padding(horizontal = Stage.space.md),
             )
         }
+
+        // Runs the portal page's own invisible Google check at sign-in
+        // time, seeded with the native session cookies. Only the token
+        // that script generates leaves this web view; credentials and the
+        // image code stay in the native fields above.
+        HiddenLoginTokenWebView(
+            harvester = tokenHarvester,
+            modifier = Modifier.size(1.dp).align(Alignment.TopStart),
+        )
     }
 }
 

@@ -12,7 +12,8 @@ public protocol PortalClient: Sendable {
         password: String,
         captcha: String,
         challenge: LoginChallenge,
-        remember: Bool
+        remember: Bool,
+        browserToken: String?
     ) async throws
     func restoreSession() async throws -> Bool
     func signOut() async

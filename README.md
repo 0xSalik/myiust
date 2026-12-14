@@ -9,7 +9,7 @@ not endorse it. The official portal remains the source of truth for every record
 submission.
 
 Current release: [MyIUST 1.1.2](https://github.com/0xSalik/myiust/releases/latest).
-Both platforms are at version 1.1.2, build 4.
+The codebase is at version 1.1.3, build 5, for the next update on both platforms.
 
 ## Screenshots
 
@@ -51,7 +51,7 @@ Each release includes a `.sha256` file. Use it to verify the download.
 | Profile and settings | Student details, cache controls, safety notes, and sign out |
 
 Every captcha stays with you. MyIUST shows the portal's image unchanged. You type the
-code with the built-in ASCII keypad. MyIUST does not read, solve, store, replay, or
+code on the regular keyboard, locked to ASCII with autocorrection off. MyIUST does not read, solve, store, replay, or
 outsource captchas.
 
 Cancel Bus and Cancel Hostel always open the official page after a warning. MyIUST never
@@ -84,9 +84,9 @@ reading looks wrong, check the official portal.
 
 ## Current limits
 
-Native sign-in and captcha-gated modules still need a human test with a live account. The
-portal sometimes rejects native requests with an invisible reCAPTCHA check. The official
-sign in page is the reliable path when that happens.
+Native sign-in runs the portal's invisible Google check inside the app before posting and
+still needs a human test with a live account. The official sign-in page remains available
+when a native attempt fails.
 
 The iOS IPA is unsigned because iOS signing needs your Apple ID. A free Apple ID signature
 expires after seven days and needs a refresh. The Android APK is signed with the MyIUST
