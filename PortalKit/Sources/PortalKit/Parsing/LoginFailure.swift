@@ -30,7 +30,8 @@ public enum LoginFailure {
         if text.contains("password")
             || text.contains("registration")
             || text.contains("credentials")
-            || text.contains("login failed") {
+            || text.contains("login failed")
+            || text.contains("invalid login attempt") {
             return .invalidCredentials
         }
 

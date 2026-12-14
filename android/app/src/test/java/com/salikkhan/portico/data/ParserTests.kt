@@ -41,6 +41,10 @@ class ParserTests {
         assertTrue(
             LoginFailure.classify(emptyList(), true, 200) is PortalError.BrowserVerificationRequired,
         )
+        assertTrue(
+            // The portal's own invalid-credentials wording on a live page.
+            LoginFailure.classify(listOf("Invalid login attempt"), true, 200) is PortalError.InvalidCredentials,
+        )
     }
 
     @Test

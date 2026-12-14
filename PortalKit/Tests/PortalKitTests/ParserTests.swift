@@ -220,6 +220,15 @@ final class ParserTests: XCTestCase {
             ),
             .browserVerificationRequired
         )
+        // The portal's own invalid-credentials wording on a live page.
+        XCTAssertEqual(
+            LoginFailure.classify(
+                messages: ["Invalid login attempt"],
+                hasBrowserVerification: true,
+                statusCode: 200
+            ),
+            .invalidCredentials
+        )
         XCTAssertEqual(
             LoginFailure.classify(
                 messages: ["Incorrect registration number or password."],
